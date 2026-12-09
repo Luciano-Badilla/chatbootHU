@@ -426,6 +426,11 @@ export default function Webchat({ webchat }: { webchat: WebchatSettings }) {
 
   // Link del botón "Nuevo turno" de la plantilla: /webchat?reprogramar=1
   const reprogramRequestedRef = useRef(new URLSearchParams(window.location.search).get("reprogramar") === "1")
+  // Identifica el envío de la plantilla para que el operador vea qué turno se canceló.
+  const referralTokenRef = useRef((() => {
+    const value = new URLSearchParams(window.location.search).get("wa_ref")
+    return value && /^[A-Za-z0-9]{32}$/.test(value) ? value : null
+  })())
   const clearReprogramRequest = () => {
     if (!reprogramRequestedRef.current) return
     reprogramRequestedRef.current = false
@@ -741,7 +746,7 @@ export default function Webchat({ webchat }: { webchat: WebchatSettings }) {
         // Ya tiene sesión: se reutiliza su chat y solo se lo deriva a un operador.
         clearReprogramRequest()
         try {
-          const data = await api("reprogram", { resume_token: saved })
+          const data = await api("reprogram", { resume_token: saved, referral_token: referralTokenRef.current })
           syncChatAssignee(data.chat)
           setMessages(data.chat.messages ?? [])
           acknowledgeIncomingMessages(data.chat.messages ?? [], saved)
@@ -1124,7 +1129,11 @@ export default function Webchat({ webchat }: { webchat: WebchatSettings }) {
     setError("")
     setSending(true)
     try {
-      const data = await api("start", { name, reprogram: reprogramRequestedRef.current })
+      const data = await api("start", {
+        name,
+        reprogram: reprogramRequestedRef.current,
+        referral_token: reprogramRequestedRef.current ? referralTokenRef.current : null,
+      })
       clearReprogramRequest()
       localStorage.setItem(SESSION_KEY, data.resume_token)
       syncChatAssignee(data.chat)

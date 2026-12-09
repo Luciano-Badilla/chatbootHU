@@ -569,7 +569,7 @@ class WhatsAppController extends Controller
         try {
             if ($requestsOperator) {
                 // "Nuevo turno" de una plantilla: se envía el enlace al Webchat y el bot no responde.
-                $this->sendReprogramWebchatLink($chat);
+                $this->sendReprogramWebchatLink($chat, $messageData['context']['id'] ?? null);
 
                 return response('EVENT_RECEIVED', 200);
             }
@@ -621,8 +621,13 @@ class WhatsAppController extends Controller
      * "Nuevo turno" llegó como respuesta rápida de una plantilla: en lugar de derivar el chat
      * en WhatsApp, se responde con un botón que abre el Webchat ya marcado como reprogramación.
      */
-    private function sendReprogramWebchatLink(Chat $chat): void
+    private function sendReprogramWebchatLink(Chat $chat, ?string $repliedMessageId = null): void
     {
+        // El envío de campaña al que respondió el paciente permite saber qué turno se canceló.
+        $campaignRecipientId = $repliedMessageId
+            ? CampaignRecipient::query()->where('whatsapp_message_id', $repliedMessageId)->value('id')
+            : null;
+
         $node = new BotNode([
             'type' => 'link_button',
             'body' => 'Para reprogramar tu turno, ingresá a nuestro chat web: un operador te va a atender ahí. Tocá el siguiente botón.',
@@ -633,9 +638,55 @@ class WhatsAppController extends Controller
         ]);
 
         try {
-            $this->sendBotLinkButtonNode($chat, $node);
+            if ($this->sendBotLinkButtonNode($chat, $node, $campaignRecipientId)) {
+                $this->archiveChatAfterReprogramLink($chat);
+            }
         } catch (\Throwable $e) {
             Log::error('No se pudo enviar el enlace de reprogramacion al Webchat: '.$e->getMessage(), ['chat_id' => $chat->id]);
+        }
+    }
+
+    /**
+     * Tras enviar el enlace la atención sigue en el Webchat. El chat de WhatsApp se archiva sin
+     * mensaje extra porque el vencimiento por inactividad no lo toma (no hay avance en el flujo).
+     */
+    private function archiveChatAfterReprogramLink(Chat $chat): void
+    {
+        $chat->refresh();
+
+        if ($chat->status !== 'open'
+            || $chat->operator_id !== null
+            || ! in_array($chat->attention_status, [null, 'bot'], true)) {
+            return;
+        }
+
+        $chat->update([
+            'status' => 'closed',
+            'attention_status' => 'archived',
+            'closed_at' => now(),
+            'closed_by' => 'system',
+            'closed_by_user_id' => null,
+            'assigned_at' => null,
+        ]);
+
+        try {
+            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_reprog_archive_'.uniqid());
+            $mqtt->connect($this->mqttConnectionSettings());
+            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+                'chat_id' => (int) $chat->id,
+                'active' => false,
+                'operator_id' => null,
+                'operator_name' => null,
+                'status' => 'closed',
+                'attention_status' => 'archived',
+                'bot_enabled' => (bool) $chat->bot_enabled,
+                'assigned_at' => null,
+                'closed_at' => $chat->closed_at?->toIso8601String(),
+                'closed_by' => 'system',
+            ]), 0);
+            $mqtt->disconnect();
+        } catch (\Throwable $e) {
+            Log::error('MQTT Error (reprogram archive): '.$e->getMessage());
         }
     }
 
@@ -747,7 +798,7 @@ class WhatsAppController extends Controller
      * "Nuevo turno" de una plantilla. Lo deja pendiente de asignación con la etiqueta
      * "reprogramacion". Si el chat ya tiene operador asignado solo se etiqueta.
      */
-    public function routeWebchatReprogramToOperator(Chat $chat): Chat
+    public function routeWebchatReprogramToOperator(Chat $chat, ?array $reprogramInfo = null): Chat
     {
         $chat->refresh();
 
@@ -763,6 +814,8 @@ class WhatsAppController extends Controller
 
         $alreadyAssigned = $chat->attention_status === 'assigned';
         $chat->tag = 'reprogramacion';
+        // Se reemplaza siempre para no mostrar el turno de una reprogramación anterior.
+        $this->applyReprogramInfo($chat, $reprogramInfo);
 
         if (! $alreadyAssigned) {
             $this->clearPendingInput($chat);
@@ -829,6 +882,17 @@ class WhatsAppController extends Controller
         }
 
         return $chat->refresh();
+    }
+
+    /** Datos del turno cancelado que ve el operador (no se envían al paciente). */
+    public function applyReprogramInfo(Chat $chat, ?array $reprogramInfo): void
+    {
+        $state = $this->getState($chat);
+        unset($state['reprogramacion']);
+        if ($reprogramInfo) {
+            $state['reprogramacion'] = $reprogramInfo;
+        }
+        $chat->bot_state = $state;
     }
 
     /**
@@ -3031,7 +3095,7 @@ class WhatsAppController extends Controller
         }
     }
 
-    private function sendBotLinkButtonNode(Chat $chat, BotNode $node): void
+    private function sendBotLinkButtonNode(Chat $chat, BotNode $node, ?int $campaignRecipientId = null): bool
     {
         $settings = $this->nodeSettings($node);
         $body = trim($this->renderTemplate($node->body ?? '', $chat, $node));
@@ -3051,7 +3115,7 @@ class WhatsAppController extends Controller
                 'reason' => 'invalid_body_label_or_url',
             ]);
 
-            return;
+            return false;
         }
 
         $referral = null;
@@ -3069,6 +3133,7 @@ class WhatsAppController extends Controller
                     $referral = WebchatReferral::create([
                         'token' => $referralToken,
                         'source_chat_id' => $chat->id,
+                        'campaign_recipient_id' => $campaignRecipientId,
                     ]);
                     $destination = $trackedDestination;
                 } catch (\Throwable $exception) {
@@ -3095,7 +3160,7 @@ class WhatsAppController extends Controller
         if (($chat->channel ?? 'whatsapp') === 'webchat') {
             $this->sendWhatsAppText($chat, $body, 'user', 'bot', 'link_button', $interactiveOptions);
 
-            return;
+            return true;
         }
 
         $contact = $chat->contact;
@@ -3105,7 +3170,7 @@ class WhatsAppController extends Controller
                 'node_id' => $node->id,
             ]);
 
-            return;
+            return false;
         }
 
         $interactive = [
@@ -3141,7 +3206,7 @@ class WhatsAppController extends Controller
                 'payload' => $payload,
             ]);
 
-            return;
+            return false;
         }
 
         $message = $this->persistAndPublishOutgoing(
@@ -3156,6 +3221,8 @@ class WhatsAppController extends Controller
             'source_message_id' => $message->id,
             'sent_at' => now(),
         ]);
+
+        return true;
     }
 
     private function sendBotContactNode(Chat $chat, BotNode $node): void

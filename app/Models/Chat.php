@@ -45,6 +45,26 @@ class Chat extends Model
         'closed_at' => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // La reprogramación termina al cerrar o archivar el chat, venga de donde venga el cierre.
+        static::saving(function (Chat $chat) {
+            if ($chat->status !== 'closed') {
+                return;
+            }
+
+            if ($chat->tag === 'reprogramacion') {
+                $chat->tag = null;
+            }
+
+            $state = $chat->bot_state;
+            if (is_array($state) && array_key_exists('reprogramacion', $state)) {
+                unset($state['reprogramacion']);
+                $chat->bot_state = $state;
+            }
+        });
+    }
+
     public function contact()
     {
         return $this->belongsTo(Contact::class);

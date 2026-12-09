@@ -125,6 +125,7 @@ class WebchatController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:200'],
             'reprogram' => ['sometimes', 'boolean'],
+            'referral_token' => ['nullable', 'string', 'max:64'],
         ]);
 
         $flow = $this->webchatFlow($settings);
@@ -159,7 +160,10 @@ class WebchatController extends Controller
         // "Nuevo turno" desde la plantilla: si hay operadores disponibles se deriva directo;
         // si no, entra como un chat normal con el bot.
         if (($data['reprogram'] ?? false) && $this->operatorsReachable($settings)) {
-            app(WhatsAppController::class)->routeWebchatReprogramToOperator($chat);
+            app(WhatsAppController::class)->routeWebchatReprogramToOperator(
+                $chat,
+                $this->reprogramInfo($data['referral_token'] ?? null),
+            );
         } else {
             app(WhatsAppController::class)->startWebchatConversation($chat, $flow);
         }
@@ -176,19 +180,50 @@ class WebchatController extends Controller
     {
         $data = $request->validate([
             'resume_token' => ['required', 'string', 'max:80'],
+            'referral_token' => ['nullable', 'string', 'max:64'],
         ]);
         $chat = $this->requireChat($request, $data['resume_token']);
         $settings = $this->settings();
+        $info = $this->reprogramInfo($data['referral_token'] ?? null);
 
         $alreadyDerived = $chat->tag === 'reprogramacion'
             && $chat->status === 'open'
             && ! $chat->bot_enabled;
 
         if (! $alreadyDerived && $this->operatorsReachable($settings)) {
-            $chat = app(WhatsAppController::class)->routeWebchatReprogramToOperator($chat);
+            $chat = app(WhatsAppController::class)->routeWebchatReprogramToOperator($chat, $info);
+        } elseif ($alreadyDerived && $info) {
+            app(WhatsAppController::class)->applyReprogramInfo($chat, $info);
+            $chat->save();
         }
 
         return response()->json(['ok' => true, 'chat' => $this->payload($chat)]);
+    }
+
+    /** Turno cancelado según el envío de campaña asociado al enlace (variable_1: fecha, variable_2: profesional). */
+    private function reprogramInfo(?string $referralToken): ?array
+    {
+        if (! $referralToken) {
+            return null;
+        }
+
+        $recipient = WebchatReferral::query()
+            ->with('campaignRecipient')
+            ->where('token', $referralToken)
+            ->first()
+            ?->campaignRecipient;
+        $date = trim((string) ($recipient?->variables['variable_1'] ?? ''));
+        $professional = trim((string) ($recipient?->variables['variable_2'] ?? ''));
+
+        if ($date === '' && $professional === '') {
+            return null;
+        }
+
+        return [
+            'fecha' => $date,
+            'profesional' => $professional,
+            'aviso_enviado_at' => $recipient->sent_at?->toIso8601String(),
+        ];
     }
 
     private function operatorsReachable(array $settings): bool
@@ -226,6 +261,7 @@ class WebchatController extends Controller
                 'bot_node_id' => $flow->start_node_id,
                 'bot_step' => null,
                 'bot_state' => [],
+                'tag' => null,
                 'closed_at' => null,
                 'closed_by' => null,
                 'closed_by_user_id' => null,

@@ -1523,6 +1523,20 @@ export default function ChatInfo({
             </div>
           )}
 
+          {chat.tag === "reprogramacion" && (chat.bot_state as any)?.reprogramacion && (
+            <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <h4 className="mb-3 flex items-center gap-2 font-medium text-amber-800">
+                <Clock3 className="h-4 w-4" />
+                Reprogramación
+              </h4>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-slate-700">
+                <span className="text-slate-500">Turno cancelado</span><span className="break-words font-medium">{(chat.bot_state as any).reprogramacion.fecha || "Sin dato"}</span>
+                <span className="text-slate-500">Profesional</span><span className="break-words font-medium">{(chat.bot_state as any).reprogramacion.profesional || "Sin dato"}</span>
+                <span className="text-slate-500">Aviso enviado</span><span className="font-medium">{formatDateSafe((chat.bot_state as any).reprogramacion.aviso_enviado_at)}</span>
+              </div>
+            </div>
+          )}
+
           {/* Acciones */}
           {(canUseBotControls || canSendTemplateToChat || canFinishAttention || canTakeChat || (canReassign && chat.status === "open") || (canAdminister && (chat.status === "open" || chat.status === "closed"))) && (
             <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3">

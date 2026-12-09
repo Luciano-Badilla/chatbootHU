@@ -532,6 +532,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
               bot_node_name: row.bot_node_name ?? null,
               bot_step: row.bot_step ?? null,
               bot_state: row.bot_state ?? {},
+              tag: row.tag ?? null,
             }
           }))
     } catch (error) {
@@ -655,7 +656,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
                     operator_name: active ? (data.operator_name ?? null) : null,
                     status: data.status ?? c.status,
                     attention_status: data.attention_status ?? c.attention_status,
-                  tag: Object.prototype.hasOwnProperty.call(data, "tag") ? data.tag : c.tag,
+                  tag: data.status === "closed" ? null : Object.prototype.hasOwnProperty.call(data, "tag") ? data.tag : c.tag,
                     bot_enabled: typeof data.bot_enabled === "boolean" ? data.bot_enabled : c.bot_enabled,
                     assigned_at: Object.prototype.hasOwnProperty.call(data, "assigned_at") ? data.assigned_at : c.assigned_at,
                     closed_at: Object.prototype.hasOwnProperty.call(data, "closed_at") ? data.closed_at : c.closed_at,

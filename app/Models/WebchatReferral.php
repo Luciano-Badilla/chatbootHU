@@ -10,6 +10,7 @@ class WebchatReferral extends Model
         'token',
         'source_chat_id',
         'source_message_id',
+        'campaign_recipient_id',
         'sent_at',
         'entered_at',
     ];
@@ -18,6 +19,11 @@ class WebchatReferral extends Model
         'sent_at' => 'datetime',
         'entered_at' => 'datetime',
     ];
+
+    public function campaignRecipient()
+    {
+        return $this->belongsTo(CampaignRecipient::class);
+    }
 
     public function sourceChat()
     {
