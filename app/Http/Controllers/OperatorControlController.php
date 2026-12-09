@@ -19,6 +19,9 @@ use Spatie\Activitylog\Models\Activity;
 
 class OperatorControlController extends Controller
 {
+    /** Tope del rango personalizado: cada consulta carga los chats cerrados con sus mensajes. */
+    private const MAX_METRICS_RANGE_DAYS = 93;
+
     public function __construct(
         private readonly AuditService $auditService,
         private readonly ChatAssignmentService $chatAssignmentService,
@@ -254,7 +257,43 @@ class OperatorControlController extends Controller
         ))->all();
     }
 
-    private function closedChatsForMetrics(User $operator, $from): Collection
+    /**
+     * Métricas de un operador para un rango de fechas elegido en el panel (días completos, inclusive).
+     */
+    public function rangeMetrics(Request $request, User $user)
+    {
+        $user->loadMissing('role');
+        if (! $user->canHandleChats()) {
+            return response()->json(['message' => 'El usuario no atiende chats.'], 422);
+        }
+
+        $data = $request->validate([
+            'from' => ['required', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from', 'before_or_equal:today'],
+        ], [
+            'from.before_or_equal' => 'La fecha de inicio no puede ser futura.',
+            'to.before_or_equal' => 'La fecha de fin no puede ser futura.',
+            'to.after_or_equal' => 'La fecha de fin debe ser igual o posterior a la de inicio.',
+        ]);
+
+        $from = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $data['from'])->startOfDay();
+        $to = \Illuminate\Support\Carbon::createFromFormat('Y-m-d', $data['to'])->endOfDay();
+        if ($from->diffInDays($to) > self::MAX_METRICS_RANGE_DAYS) {
+            return response()->json([
+                'message' => 'El rango no puede superar los '.self::MAX_METRICS_RANGE_DAYS.' días.',
+            ], 422);
+        }
+
+        $chats = $this->closedChatsForMetrics($user, $from, $to);
+
+        return response()->json([
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'metrics' => $this->summarizeOperatorChats($user, $chats, $this->chatMetricActivities($chats)),
+        ]);
+    }
+
+    private function closedChatsForMetrics(User $operator, $from, $to = null): Collection
     {
         return Chat::query()
             ->with([
@@ -266,7 +305,7 @@ class OperatorControlController extends Controller
             ])
             ->where('last_operator_id', $operator->id)
             ->where('closed_at', '>=', $from)
-            ->where('closed_at', '<=', now())
+            ->where('closed_at', '<=', $to && $to->lt(now()) ? $to : now())
             ->where('attention_status', 'archived')
             ->orderByDesc('closed_at')
             ->get();

@@ -147,6 +147,7 @@ Route::middleware($sessionAuthenticated)->group(function () {
     Route::post('/operators/chats/{chat}/reassign', [OperatorControlController::class, 'reassignChat'])->middleware('permission:can_view_all_chats');
     Route::get('/operator-control/snapshot', [OperatorControlController::class, 'snapshot'])->middleware('permission:can_assign_chats');
     Route::get('/operator-control/operators/{user}/timeline', [OperatorControlController::class, 'timeline'])->middleware('permission:can_view_all_chats');
+    Route::get('/operator-control/operators/{user}/metrics', [OperatorControlController::class, 'rangeMetrics'])->middleware('permission:can_view_all_chats');
 
     Route::middleware('permission:can_manage_settings')->group(function () {
         Route::get('/settings/export', [SettingsController::class, 'exportConfiguration']);
