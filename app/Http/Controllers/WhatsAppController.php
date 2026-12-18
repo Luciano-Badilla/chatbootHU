@@ -3831,7 +3831,7 @@ class WhatsAppController extends Controller
 
     /**
      * Datos de la persona que Alephoo devuelve como atributos o registros relacionados.
-     * No completa persona_obra_social_id ni persona_plan_id: el alta de turnos los envía a Alephoo.
+     * El alta de turnos envía persona_obra_social_id y persona_plan_id a Alephoo.
      */
     private function alephooPersonDetails(array $payload, array $person): array
     {
@@ -3853,13 +3853,18 @@ class WhatsAppController extends Controller
         $attributes = (array) ($person['attributes'] ?? []);
         $address = $related($person, 'direccion');
         $personPlan = $related($person, 'personaPlanPorDefecto');
+        $insurance = $related($personPlan, 'obraSocial');
+        $plan = $related($personPlan, 'plan');
+        $id = fn (?array $record) => is_numeric($record['id'] ?? null) ? (int) $record['id'] : null;
 
         return [
             'persona_genero' => $clean($attributes['genero'] ?? null),
             'persona_domicilio_calle' => $clean($address['attributes']['calle'] ?? null),
             'persona_domicilio_numero' => $clean($address['attributes']['nro'] ?? null),
-            'persona_obra_social' => $clean($related($personPlan, 'obraSocial')['attributes']['nombre'] ?? null),
-            'persona_plan_nombre' => $clean($related($personPlan, 'plan')['attributes']['nombre'] ?? null),
+            'persona_obra_social' => $clean($insurance['attributes']['nombre'] ?? null),
+            'persona_obra_social_id' => $id($insurance),
+            'persona_plan_id' => $id($plan),
+            'persona_plan_nombre' => $clean($plan['attributes']['nombre'] ?? null),
             'persona_celular_codigo' => $clean($attributes['celularCodigo'] ?? null),
             'persona_celular_numero' => $clean($attributes['celularNumero'] ?? null),
             'persona_contacto_telefono_2' => $clean($attributes['telefono'] ?? null),
