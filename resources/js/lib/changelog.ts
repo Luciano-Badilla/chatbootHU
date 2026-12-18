@@ -1,0 +1,34 @@
+// Novedades que se muestran al entrar al sistema.
+// Con cada actualización visible para el usuario, agregar una entrada ARRIBA con un id nuevo.
+// El texto lo leen operadores y administradores: sin términos técnicos.
+
+export type ChangelogEntry = {
+  id: string
+  date: string // dd/mm/aaaa
+  title: string
+  items: string[]
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    id: "2026-12-18",
+    date: "18/12/2026",
+    title: "Datos del paciente en el panel de información",
+    items: [
+      "Nueva sección “Datos personales del paciente”, debajo de Acciones: DNI, nombre, fecha de nacimiento, domicilio, contacto, obra social y plan.",
+      "Los datos se completan cuando se busca al paciente por DNI o cuando se registra por el chat.",
+      "La información general ahora se abre desde el botón de conexión, junto al de historial.",
+      "Las variables del chat quedan visibles solo para administradores.",
+    ],
+  },
+  {
+    id: "2026-12-09",
+    date: "09/12/2026",
+    title: "Reprogramación de turnos cancelados",
+    items: [
+      "Cuando un paciente pide reprogramar, el panel muestra la fecha del turno cancelado y el profesional.",
+      "En la lista de chats, las reprogramaciones se identifican con un reloj.",
+      "La etiqueta de reprogramación se quita al cerrar o archivar el chat.",
+    ],
+  },
+]

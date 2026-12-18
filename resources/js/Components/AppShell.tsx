@@ -8,6 +8,7 @@ import { SidebarInset, SidebarProvider } from "shadcn/components/ui/sidebar"
 import { ArrowLeft, KeyRound, Loader2, ShieldCheck } from "lucide-react"
 
 import { AppSidebar } from "./AppSidebar"
+import ChangelogDialog from "./ChangelogDialog"
 
 type AppShellProps = {
   currentPath: string
@@ -32,7 +33,7 @@ export function AppShell({
   contentClassName = "px-4 py-4 lg:px-6 lg:py-6",
   fullHeight = false,
 }: AppShellProps) {
-  const page = usePage<{ auth?: { user?: { requestsPassword?: boolean; role_name?: string } | null } }>()
+  const page = usePage<{ auth?: { user?: { id?: number; requestsPassword?: boolean; role_name?: string } | null } }>()
   const mustChangePassword = Boolean(page.props.auth?.user?.requestsPassword)
   const isOperator = ['operator', 'admin'].includes(page.props.auth?.user?.role_name ?? '')
   const passwordForm = useForm({ current_password: "", password: "", password_confirmation: "" })
@@ -85,6 +86,9 @@ export function AppShell({
           </div>
         </SidebarInset>
       </div>
+
+      {/* Primero el cambio de contraseña obligatorio; después las novedades. */}
+      {page.props.auth?.user?.id && !mustChangePassword ? <ChangelogDialog userId={page.props.auth.user.id} /> : null}
 
       <Dialog open={mustChangePassword} onOpenChange={() => undefined}>
         <DialogContent
