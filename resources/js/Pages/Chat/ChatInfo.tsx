@@ -56,6 +56,33 @@ type VarEntry = {
 type VarsByDateMap = Record<string, Record<string, VarEntry>>
 type DisplayVar = ChatVariable & { updated_at?: string | null }
 
+// Variables de datos personales del paciente (nombres por defecto del flujo de registro).
+const PERSONAL_DATA_FIELDS: Array<{ key: string; label: string }> = [
+  { key: "dni", label: "DNI" },
+  { key: "registro_nombres", label: "Nombres" },
+  { key: "registro_apellidos", label: "Apellidos" },
+  { key: "registro_fecha_nacimiento", label: "Fecha de nacimiento" },
+  { key: "registro_genero", label: "Género" },
+  { key: "registro_domicilio_calle", label: "Calle" },
+  { key: "registro_domicilio_numero", label: "Número" },
+  { key: "registro_codigo_celular", label: "Código de área" },
+  { key: "registro_numero_celular", label: "Celular" },
+  { key: "registro_email", label: "Email" },
+  { key: "registro_obra_social_nombre", label: "Obra social" },
+  { key: "registro_plan_nombre", label: "Plan" },
+]
+
+const GENDER_LABELS: Record<string, string> = { m: "Masculino", f: "Femenino", o: "Otro" }
+
+// Devuelve el texto a mostrar, o null si la variable no tiene valor.
+const formatPersonalValue = (key: string, value: unknown): string | null => {
+  if (value === null || value === undefined) return null
+  const text = String(value).trim()
+  if (text === "") return null
+  if (key === "registro_genero") return GENDER_LABELS[text.toLowerCase()] ?? text
+  return text
+}
+
 type PreviewMedia = {
   url?: string
   name: string
@@ -370,6 +397,25 @@ export default function ChatInfo({
 
     setExpandedVarDate(varGroups[0]?.date ?? null)
   }, [chat?.id, hasVars, varGroups])
+
+  // ---------------------------
+  // Datos personales del paciente (último valor no vacío de cada variable)
+  // ---------------------------
+  const personalDataRows = useMemo(() => {
+    // varGroups va de la fecha más reciente a la más antigua: nos quedamos con el primer valor cargado.
+    return PERSONAL_DATA_FIELDS.map((field) => {
+      let value: string | null = null
+      for (const group of varGroups) {
+        const found = group.vars.find((v) => v.name === field.key)
+        const formatted = found ? formatPersonalValue(field.key, found.value) : null
+        if (formatted !== null) {
+          value = formatted
+          break
+        }
+      }
+      return { key: field.key, label: field.label, value }
+    })
+  }, [varGroups])
 
   // ---------------------------
   // Información general
@@ -1633,6 +1679,24 @@ export default function ChatInfo({
               )}
             </div>
           )}
+
+          {/* Datos personales del paciente */}
+          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3">
+            <h4 className="mb-3 flex items-center gap-2 font-medium text-slate-800">
+              <User className="h-4 w-4 text-[#013765]" />
+              Datos personales del paciente
+            </h4>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs text-slate-700">
+              {personalDataRows.map((row) => (
+                <React.Fragment key={row.key}>
+                  <span className="text-slate-500">{row.label}</span>
+                  <span className={row.value ? "min-w-0 break-words font-medium" : "text-slate-400"}>
+                    {row.value ?? "Sin dato"}
+                  </span>
+                </React.Fragment>
+              ))}
+            </div>
+          </div>
 
           {/* Información general */}
           <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3">
