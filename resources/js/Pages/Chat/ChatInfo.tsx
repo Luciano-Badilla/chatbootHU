@@ -1801,95 +1801,97 @@ export default function ChatInfo({
 
           </div>
 
-          {/* Variables */}
-          <div className="order-2 mb-4">
-            <h4 className="font-medium text-foreground mb-3 flex items-center gap-2">
-              <Database className="h-4 w-4" />
-              Variables del Chat
-            </h4>
+          {/* Variables: información técnica, solo para administradores */}
+          {canAdminister && (
+            <div className="order-2 mb-4">
+              <h4 className="font-medium text-foreground mb-3 flex items-center gap-2">
+                <Database className="h-4 w-4" />
+                Variables del Chat
+              </h4>
 
-            {!hasVars ? (
-              <div className="rounded-lg p-3 border border-gray-300 bg-white">
-                <p className="text-sm text-muted-foreground">Todavía no hay variables capturadas en este chat.</p>
-              </div>
-            ) : (
-              <div className="space-y-3 rounded-xl">
-                {varGroups.map((group) => (
-                  <div key={group.date} className="rounded-lg border border-gray-200 bg-white p-2.5">
-                    <button
-                      type="button"
-                      className="mb-2 w-full flex items-center justify-between text-left"
-                      onClick={() => {
-                        const willExpand = expandedVarDate !== group.date
-                        setExpandedVarDate((prev) => (prev === group.date ? null : group.date))
-                        if (willExpand) {
-                          window.dispatchEvent(new CustomEvent("chat:scrollToDate", {
-                            detail: {
-                              chatId: String(chat.id),
-                              dateKey: group.date,
-                            },
-                          }))
-                        }
-                      }}
-                    >
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                        {formatDateOnlySafe(`${group.date}T00:00:00`)}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-[10px] text-muted-foreground">{group.vars.length}</span>
-                        {expandedVarDate === group.date ? (
-                          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
-                        ) : (
-                          <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
-                        )}
-                      </div>
-                    </button>
-                    {expandedVarDate === group.date && (
-                      <div className="space-y-2">
-                        {group.vars.map((variable) => {
-                          const t = (variable.type as VarType) ?? detectType(variable.value)
-                          return (
-                            <button
-                              type="button"
-                              key={`${group.date}:${variable.name}`}
-                              className="w-full text-left rounded-md border border-gray-200 px-3 py-2"
-                              onClick={() => {
-                                window.dispatchEvent(new CustomEvent("chat:scrollToVar", {
-                                  detail: {
-                                    chatId: String(chat.id),
-                                    dateKey: group.date,
-                                    updatedAt: variable.updated_at ?? null,
-                                    varName: variable.name,
-                                  },
-                                }))
-                              }}
-                            >
-                              <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                  {getVariableIcon(t)}
-                                  <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                                    {variable.name}
-                                  </span>
+              {!hasVars ? (
+                <div className="rounded-lg p-3 border border-gray-300 bg-white">
+                  <p className="text-sm text-muted-foreground">Todavía no hay variables capturadas en este chat.</p>
+                </div>
+              ) : (
+                <div className="space-y-3 rounded-xl">
+                  {varGroups.map((group) => (
+                    <div key={group.date} className="rounded-lg border border-gray-200 bg-white p-2.5">
+                      <button
+                        type="button"
+                        className="mb-2 w-full flex items-center justify-between text-left"
+                        onClick={() => {
+                          const willExpand = expandedVarDate !== group.date
+                          setExpandedVarDate((prev) => (prev === group.date ? null : group.date))
+                          if (willExpand) {
+                            window.dispatchEvent(new CustomEvent("chat:scrollToDate", {
+                              detail: {
+                                chatId: String(chat.id),
+                                dateKey: group.date,
+                              },
+                            }))
+                          }
+                        }}
+                      >
+                        <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                          {formatDateOnlySafe(`${group.date}T00:00:00`)}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-muted-foreground">{group.vars.length}</span>
+                          {expandedVarDate === group.date ? (
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />
+                          )}
+                        </div>
+                      </button>
+                      {expandedVarDate === group.date && (
+                        <div className="space-y-2">
+                          {group.vars.map((variable) => {
+                            const t = (variable.type as VarType) ?? detectType(variable.value)
+                            return (
+                              <button
+                                type="button"
+                                key={`${group.date}:${variable.name}`}
+                                className="w-full text-left rounded-md border border-gray-200 px-3 py-2"
+                                onClick={() => {
+                                  window.dispatchEvent(new CustomEvent("chat:scrollToVar", {
+                                    detail: {
+                                      chatId: String(chat.id),
+                                      dateKey: group.date,
+                                      updatedAt: variable.updated_at ?? null,
+                                      varName: variable.name,
+                                    },
+                                  }))
+                                }}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    {getVariableIcon(t)}
+                                    <span className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                                      {variable.name}
+                                    </span>
+                                  </div>
+
+                                  <span className="text-[11px] text-muted-foreground">{t}</span>
                                 </div>
 
-                                <span className="text-[11px] text-muted-foreground">{t}</span>
-                              </div>
-
-                              <div className="mt-1">
-                                <div className="text-sm font-medium text-foreground break-words">
-                                  {formatVariableValue(variable.value, t)}
+                                <div className="mt-1">
+                                  <div className="text-sm font-medium text-foreground break-words">
+                                    {formatVariableValue(variable.value, t)}
+                                  </div>
                                 </div>
-                              </div>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Medios */}
           <div className="order-1 mb-4">
