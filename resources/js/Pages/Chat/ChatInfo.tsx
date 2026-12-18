@@ -3,10 +3,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import { Gallery, Item } from "react-photoswipe-gallery"
 import "photoswipe/dist/photoswipe.css"
-import { AudioLines, Code, Contact, Database, Zap, User, Image as ImageIcon, FileText, Video, Bot, Clock3, MessageSquare, PowerOff, Power, Loader2, RotateCcw, ChevronDown, ChevronRight, ExternalLink, MapPin, X, Users, History, CheckCircle2, Send } from "lucide-react"
+import { AudioLines, Code, Contact, Database, Zap, User, Image as ImageIcon, FileText, Video, Bot, Clock3, MessageSquare, PowerOff, Power, Loader2, RotateCcw, ChevronDown, ChevronRight, ExternalLink, MapPin, X, Users, History, CheckCircle2, Send, Wifi } from "lucide-react"
 import { Avatar } from "shadcn/components/ui/avatar"
 import { Badge } from "shadcn/components/ui/badge"
 import { Button } from "shadcn/components/ui/button"
+import { Popover, PopoverContent, PopoverTrigger } from "shadcn/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "shadcn/components/ui/select"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "shadcn/components/ui/dialog"
 import CampaignIndividualDialog, { adminArchiveUpdate } from "./CampaignIndividualDialog"
@@ -1022,17 +1023,17 @@ export default function ChatInfo({
   const mqttStatusMeta = useMemo(() => {
     switch (mqttStatus) {
       case "connected":
-        return { label: "Conectado", dot: "bg-green-500" }
+        return { label: "Conectado", dot: "bg-green-500", icon: "text-green-500" }
       case "connecting":
-        return { label: "Conectando", dot: "bg-yellow-500" }
+        return { label: "Conectando", dot: "bg-yellow-500", icon: "text-yellow-500" }
       case "reconnecting":
-        return { label: "Reconectando", dot: "bg-amber-500" }
+        return { label: "Reconectando", dot: "bg-amber-500", icon: "text-amber-500" }
       case "offline":
-        return { label: "Offline", dot: "bg-orange-500" }
+        return { label: "Offline", dot: "bg-orange-500", icon: "text-orange-500" }
       case "error":
-        return { label: "Error", dot: "bg-red-500" }
+        return { label: "Error", dot: "bg-red-500", icon: "text-red-500" }
       default:
-        return { label: "Desconectado", dot: "bg-gray-400" }
+        return { label: "Desconectado", dot: "bg-gray-400", icon: "text-gray-400" }
     }
   }, [mqttStatus])
 
@@ -1517,20 +1518,91 @@ export default function ChatInfo({
       {/* Header */}
       <div className="flex h-[72px] items-center justify-between gap-3 px-4 border-b border-gray-300 bg-gray-100">
         <h2 className="text-lg font-semibold text-foreground">Información del Chat</h2>
-        {canViewAudit && (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-9 shrink-0 gap-1.5 bg-white px-2.5"
-            disabled={auditLoading}
-            onClick={loadAudit}
-            title="Ver auditoría del chat"
-            aria-label="Ver auditoría del chat"
-          >
-            {auditLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-9 shrink-0 gap-1.5 bg-white px-2.5"
+                title={`Información general · Red: ${mqttStatusMeta.label}`}
+                aria-label="Ver información general"
+              >
+                <Wifi className={`h-4 w-4 ${mqttStatusMeta.icon}`} />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-80 p-3">
+              <h4 className="mb-3 flex items-center gap-2 font-medium text-slate-800">
+                <Bot className="h-4 w-4 text-[#013765]" />
+                Información general
+              </h4>
+
+              <div className="grid grid-cols-1 gap-2 bg-white md:grid-cols-2">
+                <div className="rounded-md bg-white">
+                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">BOT</div>
+                  <div className="space-y-2">
+                    <Badge variant="secondary" className={botEnabled ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}>
+                      {botEnabled ? "Activado" : "Pausado"}
+                    </Badge>
+                  </div>
+                </div>
+
+                <div className="rounded-md bg-white">
+                  <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">RED</div>
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    Canal en tiempo real:{" "}
+                    <span className="inline-flex items-center gap-1 text-foreground font-medium">
+                      <span className={`inline-block h-2 w-2 rounded-full ${mqttStatusMeta.dot}`} />
+                      {mqttStatusMeta.label}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    Último evento: <span className="text-foreground font-medium">{formatDateSafe(mqttLastEventAt)}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-md bg-white">
+                  <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">TOTAL MENSAJES</div>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+                    {totalMessages === null ? "Cargando..." : totalMessages}
+                  </div>
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    Variables: <span className="text-foreground font-medium">{totalVarsCount}</span>
+                  </div>
+                  <div className="text-[10px] text-muted-foreground">
+                    Con archivos: <span className="text-foreground font-medium">{media.length}</span>
+                  </div>
+                </div>
+
+                <div className="rounded-md bg-white">
+                  <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">ÚLTIMO MENSAJE</div>
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
+                    {formatRelativeSafe(lastMessageAt)}
+                  </div>
+                  <div className="text-[10px] text-muted-foreground mt-0.5">{formatDateSafe(lastMessageAt)}</div>
+                </div>
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {canViewAudit && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 shrink-0 gap-1.5 bg-white px-2.5"
+              disabled={auditLoading}
+              onClick={loadAudit}
+              title="Ver auditoría del chat"
+              aria-label="Ver auditoría del chat"
+            >
+              {auditLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <History className="h-4 w-4" />}
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto custom-scrollbar">
@@ -1695,62 +1767,6 @@ export default function ChatInfo({
                   </span>
                 </React.Fragment>
               ))}
-            </div>
-          </div>
-
-          {/* Información general */}
-          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3">
-            <h4 className="mb-3 flex items-center gap-2 font-medium text-slate-800">
-              <Bot className="h-4 w-4 text-[#013765]" />
-              Información general
-            </h4>
-
-            <div className="grid grid-cols-1 gap-2 bg-white md:grid-cols-2">
-              <div className="rounded-md bg-white">
-                <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">BOT</div>
-                <div className="space-y-2">
-                  <Badge variant="secondary" className={botEnabled ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}>
-                    {botEnabled ? "Activado" : "Pausado"}
-                  </Badge>
-                </div>
-              </div>
-
-              <div className="rounded-md bg-white">
-                <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">RED</div>
-                <div className="mt-1 text-[10px] text-muted-foreground">
-                  Canal en tiempo real:{" "}
-                  <span className="inline-flex items-center gap-1 text-foreground font-medium">
-                    <span className={`inline-block h-2 w-2 rounded-full ${mqttStatusMeta.dot}`} />
-                    {mqttStatusMeta.label}
-                  </span>
-                </div>
-                <div className="text-[10px] text-muted-foreground">
-                  Último evento: <span className="text-foreground font-medium">{formatDateSafe(mqttLastEventAt)}</span>
-                </div>
-              </div>
-
-              <div className="rounded-md bg-white">
-                <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">TOTAL MENSAJES</div>
-                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-                  {totalMessages === null ? "Cargando..." : totalMessages}
-                </div>
-                <div className="mt-1 text-[10px] text-muted-foreground">
-                  Variables: <span className="text-foreground font-medium">{totalVarsCount}</span>
-                </div>
-                <div className="text-[10px] text-muted-foreground">
-                  Con archivos: <span className="text-foreground font-medium">{media.length}</span>
-                </div>
-              </div>
-
-              <div className="rounded-md bg-white">
-                <div className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase mb-1">ÚLTIMO MENSAJE</div>
-                <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                  <Clock3 className="h-3.5 w-3.5 text-muted-foreground" />
-                  {formatRelativeSafe(lastMessageAt)}
-                </div>
-                <div className="text-[10px] text-muted-foreground mt-0.5">{formatDateSafe(lastMessageAt)}</div>
-              </div>
             </div>
           </div>
 
