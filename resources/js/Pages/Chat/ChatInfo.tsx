@@ -57,20 +57,21 @@ type VarEntry = {
 type VarsByDateMap = Record<string, Record<string, VarEntry>>
 type DisplayVar = ChatVariable & { updated_at?: string | null }
 
-// Variables de datos personales del paciente (nombres por defecto del flujo de registro).
-const PERSONAL_DATA_FIELDS: Array<{ key: string; label: string }> = [
-  { key: "dni", label: "DNI" },
-  { key: "registro_nombres", label: "Nombres" },
-  { key: "registro_apellidos", label: "Apellidos" },
-  { key: "registro_fecha_nacimiento", label: "Fecha de nacimiento" },
-  { key: "registro_genero", label: "Género" },
-  { key: "registro_domicilio_calle", label: "Calle" },
-  { key: "registro_domicilio_numero", label: "Número" },
-  { key: "registro_codigo_celular", label: "Código de área" },
-  { key: "registro_numero_celular", label: "Celular" },
-  { key: "registro_email", label: "Email" },
-  { key: "registro_obra_social_nombre", label: "Obra social" },
-  { key: "registro_plan_nombre", label: "Plan" },
+// Datos personales del paciente. Cada campo admite varias variables, en orden de prioridad:
+// persona_* las completa la búsqueda por DNI o el alta; registro_* son las respuestas del registro.
+const PERSONAL_DATA_FIELDS: Array<{ key: string; label: string; vars: string[] }> = [
+  { key: "dni", label: "DNI", vars: ["persona_documento", "DNI_paciente", "dni"] },
+  { key: "nombres", label: "Nombres", vars: ["persona_nombres", "registro_nombres"] },
+  { key: "apellidos", label: "Apellidos", vars: ["persona_apellidos", "registro_apellidos"] },
+  { key: "fecha_nacimiento", label: "Fecha de nacimiento", vars: ["persona_fecha_nacimiento", "registro_fecha_nacimiento"] },
+  { key: "genero", label: "Género", vars: ["persona_genero", "registro_genero"] },
+  { key: "calle", label: "Calle", vars: ["persona_domicilio_calle", "registro_domicilio_calle"] },
+  { key: "numero", label: "Número", vars: ["persona_domicilio_numero", "registro_domicilio_numero"] },
+  { key: "codigo_celular", label: "Código de área", vars: ["persona_celular_codigo", "registro_codigo_celular"] },
+  { key: "celular", label: "Celular", vars: ["persona_celular_numero", "persona_contacto_telefono", "registro_numero_celular"] },
+  { key: "email", label: "Email", vars: ["persona_email", "registro_email"] },
+  { key: "obra_social", label: "Obra social", vars: ["persona_obra_social", "registro_obra_social_nombre"] },
+  { key: "plan", label: "Plan", vars: ["persona_plan_nombre", "registro_plan_nombre"] },
 ]
 
 const GENDER_LABELS: Record<string, string> = { m: "Masculino", f: "Femenino", o: "Otro" }
@@ -80,7 +81,7 @@ const formatPersonalValue = (key: string, value: unknown): string | null => {
   if (value === null || value === undefined) return null
   const text = String(value).trim()
   if (text === "") return null
-  if (key === "registro_genero") return GENDER_LABELS[text.toLowerCase()] ?? text
+  if (key === "genero") return GENDER_LABELS[text.toLowerCase()] ?? text
   return text
 }
 
@@ -400,19 +401,21 @@ export default function ChatInfo({
   }, [chat?.id, hasVars, varGroups])
 
   // ---------------------------
-  // Datos personales del paciente (último valor no vacío de cada variable)
+  // Datos personales del paciente
   // ---------------------------
   const personalDataRows = useMemo(() => {
-    // varGroups va de la fecha más reciente a la más antigua: nos quedamos con el primer valor cargado.
+    // Se usa solo la fecha más reciente con DNI, para no mezclar datos de distintos pacientes
+    // consultados desde el mismo chat.
+    const dniVars = PERSONAL_DATA_FIELDS[0].vars
+    const group = varGroups.find(({ vars }) =>
+      vars.some((v) => dniVars.includes(v.name) && formatPersonalValue("dni", v.value) !== null),
+    )
     return PERSONAL_DATA_FIELDS.map((field) => {
       let value: string | null = null
-      for (const group of varGroups) {
-        const found = group.vars.find((v) => v.name === field.key)
-        const formatted = found ? formatPersonalValue(field.key, found.value) : null
-        if (formatted !== null) {
-          value = formatted
-          break
-        }
+      for (const name of field.vars) {
+        const found = group?.vars.find((v) => v.name === name)
+        value = found ? formatPersonalValue(field.key, found.value) : null
+        if (value !== null) break
       }
       return { key: field.key, label: field.label, value }
     })
