@@ -1997,6 +1997,9 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       { key: "persona_create_response", label: "persona_create_response", kind: "flow" },
       { key: "persona_domicilio_calle", label: "persona_domicilio_calle", kind: "flow" },
       { key: "persona_domicilio_numero", label: "persona_domicilio_numero", kind: "flow" },
+      { key: "persona_plan_nombre", label: "persona_plan_nombre", kind: "flow" },
+      { key: "persona_celular_codigo", label: "persona_celular_codigo", kind: "flow" },
+      { key: "persona_celular_numero", label: "persona_celular_numero", kind: "flow" },
       { key: "registro_nombres", label: "registro_nombres", kind: "flow" },
       { key: "registro_apellidos", label: "registro_apellidos", kind: "flow" },
       { key: "registro_fecha_nacimiento", label: "registro_fecha_nacimiento", kind: "flow" },
@@ -3578,6 +3581,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
         "persona_encontrada", "persona_lookup_status", "persona_id", "persona_nombres", "persona_apellidos", "persona_documento",
         "persona_fecha_nacimiento", "persona_genero", "persona_obra_social", "persona_obra_social_id", "persona_plan_id",
         "persona_email", "persona_contacto_telefono", "persona_contacto_telefono_2", "persona_planes_activos",
+        "persona_domicilio_calle", "persona_domicilio_numero", "persona_plan_nombre", "persona_celular_codigo", "persona_celular_numero",
       ]
       if (node.type === "person_create") return ["persona_creada", "persona_create_status", "persona_id", "persona_domicilio_calle", "persona_domicilio_numero"]
       if (node.type === "appointment_lookup") return ["turnos", "turno_id"]

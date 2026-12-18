@@ -3712,6 +3712,11 @@ class WhatsAppController extends Controller
             'persona_contacto_telefono' => null,
             'persona_contacto_telefono_2' => null,
             'persona_planes_activos' => [],
+            'persona_domicilio_calle' => null,
+            'persona_domicilio_numero' => null,
+            'persona_plan_nombre' => null,
+            'persona_celular_codigo' => null,
+            'persona_celular_numero' => null,
         ];
 
         $targetNextNodeId = null;
@@ -3774,7 +3779,7 @@ class WhatsAppController extends Controller
                                 'persona_fecha_nacimiento' => $this->formatAlephooDateForDisplay($attributes['fechaNacimiento'] ?? null),
                                 'persona_email' => $attributes['email'] ?? null,
                                 'persona_contacto_telefono' => $attributes['celular'] ?? null,
-                            ]));
+                            ], $this->alephooPersonDetails($payload, $person)));
 
                             $messageToSend = $node->body ? $this->renderTemplate($node->body, $chat, $node) : null;
                             $targetNextNodeId = $node->next_node_id;
@@ -3822,6 +3827,43 @@ class WhatsAppController extends Controller
         }
 
         $node->next_node_id = $targetNextNodeId ? (int) $targetNextNodeId : null;
+    }
+
+    /**
+     * Datos de la persona que Alephoo devuelve como atributos o registros relacionados.
+     * No completa persona_obra_social_id ni persona_plan_id: el alta de turnos los envía a Alephoo.
+     */
+    private function alephooPersonDetails(array $payload, array $person): array
+    {
+        $included = [];
+        foreach ((array) ($payload['included'] ?? []) as $item) {
+            if (is_array($item) && isset($item['type'], $item['id'])) {
+                $included[$item['type'].':'.$item['id']] = $item;
+            }
+        }
+        $related = function (?array $record, string $relation) use ($included): ?array {
+            $reference = $record['relationships'][$relation]['data'] ?? null;
+
+            return is_array($reference) && isset($reference['type'], $reference['id'])
+                ? ($included[$reference['type'].':'.$reference['id']] ?? null)
+                : null;
+        };
+        $clean = fn ($value) => is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : null;
+
+        $attributes = (array) ($person['attributes'] ?? []);
+        $address = $related($person, 'direccion');
+        $personPlan = $related($person, 'personaPlanPorDefecto');
+
+        return [
+            'persona_genero' => $clean($attributes['genero'] ?? null),
+            'persona_domicilio_calle' => $clean($address['attributes']['calle'] ?? null),
+            'persona_domicilio_numero' => $clean($address['attributes']['nro'] ?? null),
+            'persona_obra_social' => $clean($related($personPlan, 'obraSocial')['attributes']['nombre'] ?? null),
+            'persona_plan_nombre' => $clean($related($personPlan, 'plan')['attributes']['nombre'] ?? null),
+            'persona_celular_codigo' => $clean($attributes['celularCodigo'] ?? null),
+            'persona_celular_numero' => $clean($attributes['celularNumero'] ?? null),
+            'persona_contacto_telefono_2' => $clean($attributes['telefono'] ?? null),
+        ];
     }
 
     private function sendAppointmentLookupNode(Chat $chat, BotNode $node): void
