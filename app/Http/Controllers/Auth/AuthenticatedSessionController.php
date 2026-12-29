@@ -111,7 +111,7 @@ class AuthenticatedSessionController extends Controller
 
     private function publishOperatorControlUpdate(array $payload): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) return;
 
         try {

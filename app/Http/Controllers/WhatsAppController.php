@@ -158,7 +158,7 @@ class WhatsAppController extends Controller
 
     public function publishMessageStatus(Message $message, string $status): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) {
             Log::warning('MQTT host not configured for message status publish.', [
                 'chat_id' => $message->chat_id,
@@ -2285,7 +2285,7 @@ class WhatsAppController extends Controller
     {
         $contact = $chat->contact;
         try {
-            $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+            $host = config('mqtt.host');
             if (! $host) {
                 return;
             }
@@ -2352,7 +2352,7 @@ class WhatsAppController extends Controller
 
     private function mqttHost(): string
     {
-        $host = trim((string) (env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST', '')));
+        $host = trim((string) config('mqtt.host', ''));
 
         if ($host === '') {
             throw new \RuntimeException('MQTT_HOST or VITE_MOSQUITTO_HOST is not configured.');
@@ -5617,7 +5617,7 @@ class WhatsAppController extends Controller
         $chat->save();
 
         try {
-            $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+            $host = config('mqtt.host');
             if (! $host) {
                 throw new \RuntimeException('MQTT host not configured.');
             }
@@ -5692,7 +5692,7 @@ class WhatsAppController extends Controller
         // Mantiene las variables ya capturadas y limpia solo el estado operativo del flujo.
         $this->botInactivityService->resetChatToStartFromFlow($chat, $flow, 'admin_reset');
 
-        $mqttHost = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $mqttHost = config('mqtt.host');
         if ($mqttHost) {
             try {
                 $mqtt = new MqttClient((string) $mqttHost, 1883, 'laravel_reset_bot_'.uniqid());
@@ -6072,7 +6072,7 @@ class WhatsAppController extends Controller
         $chat->save();
 
         try {
-            $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+            $host = config('mqtt.host');
             if (! $host) {
                 return;
             }

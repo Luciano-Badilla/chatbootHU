@@ -213,7 +213,7 @@ class SendCampaignRecipient implements ShouldQueue
             return;
         }
 
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) {
             return;
         }

@@ -604,7 +604,7 @@ class OperatorControlController extends Controller
 
     private function publishControlUpdate(array $payload): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) return;
 
         try {
@@ -619,7 +619,7 @@ class OperatorControlController extends Controller
 
     private function publishChatUpdate(Chat $chat): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) return;
 
         try {

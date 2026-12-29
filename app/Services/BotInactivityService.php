@@ -278,7 +278,7 @@ class BotInactivityService
 
     private function publishArchivedChatStatus(Chat $chat): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (!$host) {
             Log::warning('MQTT host not configured for inactivity archive.', ['chat_id' => $chat->id]);
             return;
@@ -481,7 +481,7 @@ class BotInactivityService
         ]);
 
         try {
-            $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+            $host = config('mqtt.host');
             if (! $host) {
                 throw new \RuntimeException('MQTT host not configured.');
             }

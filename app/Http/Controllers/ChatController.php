@@ -976,7 +976,7 @@ class ChatController extends Controller
 
     private function publishOperatorStatus(int $chatId, array $payload): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) {
             Log::warning('MQTT host not configured for operator status publish.');
 
@@ -1015,7 +1015,7 @@ class ChatController extends Controller
 
     private function publishBotStatus(int $chatId, bool $enabled): void
     {
-        $host = env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST');
+        $host = config('mqtt.host');
         if (! $host) {
             Log::warning('MQTT host not configured for bot status publish.');
 
