@@ -482,7 +482,7 @@ class DashboardMetricsService
 
         $whatsappConfigured = trim((string) ($settings['integrations.whatsapp.token'] ?? config('whatsapp.access_token'))) !== ''
             && trim((string) ($settings['integrations.whatsapp.phone_number_id'] ?? config('whatsapp.phone_id'))) !== '';
-        $alephooConfigured = trim((string) ($settings['integrations.alephoo.base_url'] ?? env('HOSPITAL_PERSON_API_BASE', ''))) !== ''
+        $alephooConfigured = trim((string) ($settings['integrations.alephoo.base_url'] ?? config('services.hospital_person.base_url'))) !== ''
             || trim((string) ($settings['integrations.alephoo_v3.base_url'] ?? config('services.alephoo_v3.base_url', ''))) !== '';
         $failedJobs = DB::table('failed_jobs')->count();
         $queuedJobs = DB::table('jobs')->count();

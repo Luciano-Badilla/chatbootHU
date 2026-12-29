@@ -132,7 +132,7 @@ class SettingsController extends Controller
                         'webhook_verify_token_configured' => $storedWhatsappVerifyToken !== '' || trim((string) config('whatsapp.verify_token')) !== '',
                     ],
                     'alephoo' => [
-                        'base_url' => ($settings['integrations.alephoo.base_url'] ?? '') ?: (string) env('HOSPITAL_PERSON_API_BASE', ''),
+                        'base_url' => ($settings['integrations.alephoo.base_url'] ?? '') ?: (string) config('services.hospital_person.base_url'),
                         'api_key' => $settings['integrations.alephoo.api_key'] ?? '',
                         'timeout' => ($settings['integrations.alephoo.timeout'] ?? '') ?: '30',
                         'enabled_endpoints' => $settings['integrations.alephoo.enabled_endpoints'] ?? '',
@@ -519,10 +519,10 @@ class SettingsController extends Controller
 
         $baseUrl = rtrim((string) ($data['base_url']
             ?: $this->settingValue('integrations.alephoo.base_url', '')
-            ?: env('HOSPITAL_PERSON_API_BASE', '')), '/');
+            ?: config('services.hospital_person.base_url')), '/');
         $apiKey = (string) ($data['api_key']
             ?: $this->settingValue('integrations.alephoo.api_key', '')
-            ?: env('HOSPITAL_PERSON_API_KEY', ''));
+            ?: config('services.hospital_person.api_key'));
         $rawEndpoints = trim((string) ($data['enabled_endpoints'] ?? ''));
         $endpoints = array_values(array_unique(array_filter(array_map(
             fn ($line) => '/' . ltrim(trim(str_replace('\\', '/', $line)), '/'),

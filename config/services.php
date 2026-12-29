@@ -37,6 +37,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // API de personas del hospital (consulta por DNI). Valores de respaldo del .env:
+    // lo guardado desde Configuración tiene prioridad.
+    'hospital_person' => [
+        'base_url' => env('HOSPITAL_PERSON_API_BASE', ''),
+        'api_key' => env('HOSPITAL_PERSON_API_KEY', ''),
+    ],
+
     'alephoo_v3' => [
         'base_url' => env('ALEPHOO_V3_BASE_URL', 'https://universitario.alephoo.com/api/v3'),
         'username' => env('ALEPHOO_V3_USERNAME'),

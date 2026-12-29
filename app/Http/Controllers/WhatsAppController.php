@@ -6380,13 +6380,13 @@ class WhatsAppController extends Controller
     {
         return rtrim((string) $this->runtimeSetting(
             'integrations.alephoo.base_url',
-            env('HOSPITAL_PERSON_API_BASE', 'http://172.22.118.103/apiturnos/public/api/v1/personas')
+            config('services.hospital_person.base_url')
         ), '/');
     }
 
     private function alephooApiKey(): string
     {
-        return (string) $this->runtimeSetting('integrations.alephoo.api_key', env('HOSPITAL_PERSON_API_KEY', 'Turnos2025'));
+        return (string) $this->runtimeSetting('integrations.alephoo.api_key', config('services.hospital_person.api_key'));
     }
 
     private function alephooTimeout(): int
