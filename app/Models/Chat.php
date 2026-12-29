@@ -53,7 +53,7 @@ class Chat extends Model
                 return;
             }
 
-            if ($chat->tag === 'reprogramacion') {
+            if (in_array($chat->tag, ['reprogramacion', 'sin_respuesta'], true)) {
                 $chat->tag = null;
             }
 

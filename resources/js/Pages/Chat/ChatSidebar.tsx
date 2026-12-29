@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import { motion } from "framer-motion"
-import { Archive, Bot, Check, Clock3, Headset, MessagesSquare, Plus, Search, User, Users } from "lucide-react"
+import { AlertTriangle, Archive, Bot, Check, Clock3, Headset, MessagesSquare, Plus, Search, User, Users } from "lucide-react"
 import { Button } from "shadcn/components/ui/button"
 import { Input } from "shadcn/components/ui/input"
 import { Avatar } from "shadcn/components/ui/avatar"
@@ -158,6 +158,9 @@ function InboxChats({
               <span className="flex items-center justify-between gap-2">
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span className={cn("truncate text-sm font-semibold group-hover:text-white", selected ? "text-[#013765]" : "text-slate-800")}>{chat.name}</span>
+                  {chat.tag === "sin_respuesta" && (
+                    <span role="img" title="Sin respuesta" aria-label="Sin respuesta" className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-red-200 bg-red-50 text-red-600"><AlertTriangle className="h-3 w-3" /></span>
+                  )}
                   {chat.tag === "reprogramacion" && (
                     <span role="img" title="Reprogramación" aria-label="Reprogramación" className="grid h-5 w-5 shrink-0 place-items-center rounded-full border border-amber-200 bg-amber-50 text-amber-700"><Clock3 className="h-3 w-3" /></span>
                   )}

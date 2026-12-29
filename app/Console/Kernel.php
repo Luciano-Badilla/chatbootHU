@@ -16,6 +16,10 @@ class Kernel extends ConsoleKernel
             ->everyMinute()
             ->withoutOverlapping();
 
+        $schedule->command('bot:recover-unanswered-chats')
+            ->everyMinute()
+            ->withoutOverlapping();
+
         $schedule->command('campaigns:dispatch')
             ->everyMinute()
             ->withoutOverlapping();

@@ -11,6 +11,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-22",
+    date: "22/12/2026",
+    title: "Chats que el bot no pudo responder",
+    items: [
+      "Si el bot no logra contestar un mensaje por un problema de conexión, el sistema lo reintenta solo a los pocos minutos.",
+      "Si no se resuelve, el chat pasa a atención manual con la etiqueta “Sin respuesta” (ícono rojo en la lista) para que un operador lo retome.",
+    ],
+  },
+  {
     id: "2026-12-18",
     date: "18/12/2026",
     title: "Datos del paciente en el panel de información",

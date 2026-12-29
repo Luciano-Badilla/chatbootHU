@@ -884,6 +884,87 @@ class WhatsAppController extends Controller
         return $chat->refresh();
     }
 
+    /**
+     * Reintenta la respuesta del bot a un mensaje que quedó sin contestar (por ejemplo, por un corte de conexión).
+     * Hace lo mismo que receiveMessage al recibir el mensaje.
+     */
+    public function retryUnansweredBot(Chat $chat, Message $incoming): void
+    {
+        $normalized = Str::of(Str::ascii((string) $incoming->body))->lower()->squish()->toString();
+        if ($normalized === 'nuevo turno') {
+            $this->sendReprogramWebchatLink($chat);
+
+            return;
+        }
+
+        $nextNode = $this->handleBotFromDb($chat, $incoming, null);
+        if (! $nextNode) {
+            return;
+        }
+
+        $this->sendBotNode($chat, $nextNode);
+
+        $flow = $this->getDefaultFlow('whatsapp');
+        if ($flow) {
+            $this->maybeResetAfterSendingNode($chat, $flow, $nextNode);
+            $this->runAutoAdvance($chat, $flow, $nextNode);
+        }
+    }
+
+    /** Chat que el bot no pudo responder: pasa a atención manual con la etiqueta "Sin respuesta". */
+    public function markChatWithoutReply(Chat $chat): void
+    {
+        $chat->refresh();
+        if ($chat->status !== 'open' || $chat->attention_status !== 'bot' || $chat->operator_id !== null) {
+            return;
+        }
+
+        $chat->tag = 'sin_respuesta';
+        $chat->bot_enabled = false;
+        $chat->attention_status = 'pending_assignment';
+        $state = $this->getState($chat);
+        unset($state['assignment_routing'], $state['specialty_search_context']);
+        $state['handoff'] = [
+            'node_id' => null,
+            'source' => 'sin_respuesta',
+            'at' => now()->toIso8601String(),
+        ];
+        $chat->bot_state = $state;
+        $chat->save();
+
+        $chat = $this->chatAssignmentService->assignPending($chat);
+
+        $this->auditService->recordChatAction(
+            'bot_unanswered_handoff',
+            'El bot no pudo responder al paciente: el chat pasó a atención manual',
+            $chat,
+            null,
+            ['after' => ['tag' => $chat->tag, 'attention_status' => $chat->attention_status, 'operator_id' => $chat->operator_id]],
+        );
+
+        try {
+            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_status_unanswered_'.uniqid());
+            $mqtt->connect($this->mqttConnectionSettings());
+            $mqtt->publish("status_bot/chat/{$chat->id}", json_encode([
+                'chat_id' => $chat->id,
+                'status' => 'disabled',
+            ]), 0);
+            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+                'chat_id' => (int) $chat->id,
+                'active' => (bool) $chat->operator_id,
+                'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
+                'operator_name' => $chat->operator?->name,
+                'attention_status' => $chat->attention_status,
+                'status' => $chat->status,
+                'bot_enabled' => (bool) $chat->bot_enabled,
+                'tag' => $chat->tag,
+            ]), 0);
+            $mqtt->disconnect();
+        } catch (\Throwable $e) {
+            Log::error('MQTT Error (sin respuesta): '.$e->getMessage());
+        }
+    }
+
     /** Datos del turno cancelado que ve el operador (no se envían al paciente). */
     public function applyReprogramInfo(Chat $chat, ?array $reprogramInfo): void
     {
