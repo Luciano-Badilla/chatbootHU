@@ -12,8 +12,8 @@ class WhatsAppTemplateMessageService
 {
     public function send(WhatsAppTemplate $template, string $phone, array $variables): Response
     {
-        $token = $this->setting('integrations.whatsapp.token', env('WHATSAPP_ACCESS_TOKEN', ''));
-        $phoneId = $this->setting('integrations.whatsapp.phone_number_id', env('WHATSAPP_PHONE_ID', ''));
+        $token = $this->setting('integrations.whatsapp.token', config('whatsapp.access_token'));
+        $phoneId = $this->setting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
 
         if ($token === '' || $phoneId === '') {
             throw new \RuntimeException('La integracion de WhatsApp no tiene token o Phone number ID configurado.');
@@ -49,7 +49,7 @@ class WhatsAppTemplateMessageService
 
         $graphVersion = trim($this->setting(
             'integrations.whatsapp.graph_version',
-            env('WHATSAPP_GRAPH_VERSION', 'v22.0')
+            config('whatsapp.graph_version')
         ), '/');
 
         return Http::withToken($token)

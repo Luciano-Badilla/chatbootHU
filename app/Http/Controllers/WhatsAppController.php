@@ -6340,17 +6340,17 @@ class WhatsAppController extends Controller
 
     private function whatsappAccessToken(): string
     {
-        return (string) $this->runtimeSetting('integrations.whatsapp.token', env('WHATSAPP_ACCESS_TOKEN', ''));
+        return (string) $this->runtimeSetting('integrations.whatsapp.token', config('whatsapp.access_token'));
     }
 
     private function whatsappPhoneId(): string
     {
-        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', env('WHATSAPP_PHONE_ID', ''));
+        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
     }
 
     private function whatsappVerifyToken(): string
     {
-        return (string) $this->runtimeSetting('integrations.whatsapp.webhook_verify_token', env('WHATSAPP_VERIFY_TOKEN', ''));
+        return (string) $this->runtimeSetting('integrations.whatsapp.webhook_verify_token', config('whatsapp.verify_token'));
     }
 
     private function resolveWhatsAppMediaUrl(string $mediaId): ?string

@@ -551,12 +551,12 @@ class BotInactivityService
 
     private function whatsappAccessToken(): string
     {
-        return (string) $this->runtimeSetting('integrations.whatsapp.token', env('WHATSAPP_ACCESS_TOKEN', ''));
+        return (string) $this->runtimeSetting('integrations.whatsapp.token', config('whatsapp.access_token'));
     }
 
     private function whatsappPhoneId(): string
     {
-        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', env('WHATSAPP_PHONE_ID', ''));
+        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
     }
 
     private function formatPhoneNumber(string $whatsappId): string

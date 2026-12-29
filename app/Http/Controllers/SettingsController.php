@@ -125,11 +125,11 @@ class SettingsController extends Controller
                 'integrations' => [
                     'whatsapp' => [
                         'token' => $settings['integrations.whatsapp.token'] ?? '',
-                        'token_configured' => $storedWhatsappToken !== '' || trim((string) env('WHATSAPP_ACCESS_TOKEN', '')) !== '',
-                        'waba_id' => $storedWhatsappWabaId !== '' ? $storedWhatsappWabaId : env('WHATSAPP_WABA_ID', ''),
-                        'phone_number_id' => $storedWhatsappPhoneNumberId !== '' ? $storedWhatsappPhoneNumberId : env('WHATSAPP_PHONE_ID', ''),
+                        'token_configured' => $storedWhatsappToken !== '' || trim((string) config('whatsapp.access_token')) !== '',
+                        'waba_id' => $storedWhatsappWabaId !== '' ? $storedWhatsappWabaId : config('whatsapp.waba_id'),
+                        'phone_number_id' => $storedWhatsappPhoneNumberId !== '' ? $storedWhatsappPhoneNumberId : config('whatsapp.phone_id'),
                         'webhook_verify_token' => $settings['integrations.whatsapp.webhook_verify_token'] ?? '',
-                        'webhook_verify_token_configured' => $storedWhatsappVerifyToken !== '' || trim((string) env('WHATSAPP_VERIFY_TOKEN', '')) !== '',
+                        'webhook_verify_token_configured' => $storedWhatsappVerifyToken !== '' || trim((string) config('whatsapp.verify_token')) !== '',
                     ],
                     'alephoo' => [
                         'base_url' => ($settings['integrations.alephoo.base_url'] ?? '') ?: (string) env('HOSPITAL_PERSON_API_BASE', ''),

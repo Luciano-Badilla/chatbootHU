@@ -12,8 +12,8 @@ class WhatsAppTemplateSyncService
 {
     public function sync(): array
     {
-        $token = $this->setting('integrations.whatsapp.token', env('WHATSAPP_ACCESS_TOKEN', ''));
-        $wabaId = $this->setting('integrations.whatsapp.waba_id', env('WHATSAPP_WABA_ID', ''));
+        $token = $this->setting('integrations.whatsapp.token', config('whatsapp.access_token'));
+        $wabaId = $this->setting('integrations.whatsapp.waba_id', config('whatsapp.waba_id'));
 
         if ($token === '' || $wabaId === '') {
             throw new \RuntimeException('La integracion de WhatsApp no tiene token o WABA ID configurado.');
@@ -21,7 +21,7 @@ class WhatsAppTemplateSyncService
 
         $version = trim($this->setting(
             'integrations.whatsapp.graph_version',
-            env('WHATSAPP_GRAPH_VERSION', 'v22.0')
+            config('whatsapp.graph_version')
         ), '/');
         $endpoint = "https://graph.facebook.com/{$version}/{$wabaId}/message_templates";
         $templates = [];
