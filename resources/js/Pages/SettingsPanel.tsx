@@ -49,7 +49,7 @@ import { toast } from "sonner"
 import { cn } from "shadcn/lib/utils"
 import { AppShell, AppShellBackButton } from "../Components/AppShell"
 import { HolidayCalendarDialog, type Holiday } from "../Components/HolidayCalendarDialog"
-import { getErrorMessage } from "../lib/api"
+import { apiFetch, apiUrl, getErrorMessage } from "../lib/api"
 
 interface SettingsPanelProps {
   settings?: {
@@ -151,7 +151,6 @@ const EMPTY_FLOW_SCHEDULE: FlowSchedule = {
   friday: null, saturday: null, sunday: null,
 }
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || ""
 const webchatLogoUrl = (path: string) => path.startsWith("http") ? path : `${import.meta.env.VITE_APP_URL}${path}`
 const TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => {
   const hours = String(Math.floor(index / 4)).padStart(2, "0")
@@ -159,7 +158,7 @@ const TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => {
   return `${hours}:${minutes}`
 })
 async function fetchHolidays(year: number): Promise<Holiday[]> {
-  const res = await fetch(`${API_BASE}/api/settings/holidays?year=${year}`, { headers: { Accept: "application/json" } })
+  const res = await apiFetch(`/api/settings/holidays?year=${year}`, { headers: { Accept: "application/json" } })
   if (!res.ok) throw new Error("No se pudieron cargar los feriados.")
   const payload = await res.json()
   return payload.holidays ?? []
@@ -341,7 +340,7 @@ export default function SettingsPanel({
     (storageForm.botDays !== savedStorageForm.botDays || storageForm.purgeDays !== savedStorageForm.purgeDays)
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/storage/retention`, { headers: { Accept: "application/json" } })
+    apiFetch(`/api/storage/retention`, { headers: { Accept: "application/json" } })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload) => {
         if (!payload?.settings) return
@@ -554,16 +553,11 @@ export default function SettingsPanel({
     setGeneralSaved(false)
 
     try {
-      const csrfToken = document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute("content")
-
-      const res = await fetch(`${API_BASE}/api/settings/general`, {
+      const res = await apiFetch(`/api/settings/general`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({
           timezone,
@@ -613,14 +607,11 @@ export default function SettingsPanel({
     setStorageSaved(false)
 
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-
-      const res = await fetch(`${API_BASE}/api/storage/retention`, {
+      const res = await apiFetch(`/api/storage/retention`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({ bot_media_unused_days: botDays, trash_purge_days: purgeDays }),
       })
@@ -653,16 +644,11 @@ export default function SettingsPanel({
     setBotSaved(false)
 
     try {
-      const csrfToken = document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute("content")
-
-      const res = await fetch(`${API_BASE}/api/settings/bot`, {
+      const res = await apiFetch(`/api/settings/bot`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({
           inactivity_timeout_minutes: Number(inactivityTimeoutMinutes || 1440),
@@ -706,13 +692,11 @@ export default function SettingsPanel({
     setSavingWhatsappFlow(true)
     setWhatsappFlowSaved(false)
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-      const res = await fetch(`${API_BASE}/api/settings/whatsapp-flow`, {
+      const res = await apiFetch(`/api/settings/whatsapp-flow`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({ default_flow_id: whatsappFlowId }),
       })
@@ -739,16 +723,11 @@ export default function SettingsPanel({
     setIntegrationsSaved(false)
 
     try {
-      const csrfToken = document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute("content")
-
-      const res = await fetch(`${API_BASE}/api/settings/integrations`, {
+      const res = await apiFetch(`/api/settings/integrations`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({
           whatsapp: {
@@ -815,13 +794,11 @@ export default function SettingsPanel({
     setAlephooTestResult(null)
 
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-      const res = await fetch(`${API_BASE}/api/settings/integrations/test`, {
+      const res = await apiFetch(`/api/settings/integrations/test`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({
           base_url: alephooBaseUrl,
@@ -866,13 +843,11 @@ export default function SettingsPanel({
     setLoading(true)
     setResult(null)
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-      const res = await fetch(`${API_BASE}/api/settings/integrations/test`, {
+      const res = await apiFetch(`/api/settings/integrations/test`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
-          ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
         },
         body: JSON.stringify({
           integration,
@@ -930,19 +905,17 @@ export default function SettingsPanel({
     setIntegrationTestItems(catalog.map((item) => ({ ...item, state: "pending" })))
 
     const completed: any[] = []
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
     for (let index = 0; index < catalog.length; index += 1) {
       setIntegrationTestItems((current) => current.map((item, itemIndex) =>
         itemIndex === index ? { ...item, state: "testing" } : item
       ))
       let result: any
       try {
-        const res = await fetch(`${API_BASE}/api/settings/integrations/test`, {
+        const res = await apiFetch(`/api/settings/integrations/test`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Accept: "application/json",
-            ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}),
           },
           body: JSON.stringify({
             integration,
@@ -1026,10 +999,9 @@ export default function SettingsPanel({
   }, [usersState, userSearch, userStatusFilter, userRoleFilter])
 
   const userRequest = async (path: string, method: string, body: unknown) => {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await apiFetch(path, {
       method,
-      headers: { "Content-Type": "application/json", Accept: "application/json", ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}) },
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
     })
     const payload = await response.json().catch(() => null)
@@ -1106,11 +1078,10 @@ export default function SettingsPanel({
     setSavingWebchat(true)
     setWebchatSaved(false)
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
       const formData = new FormData()
       Object.entries(webchat).forEach(([key, value]) => formData.append(key, typeof value === "boolean" ? (value ? "1" : "0") : value === null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value)))
       if (webchatLogoFile) formData.append("logo", webchatLogoFile)
-      const res = await fetch(`${API_BASE}/api/settings/webchat`, { method: "POST", headers: { Accept: "application/json", ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}) }, body: formData })
+      const res = await apiFetch(`/api/settings/webchat`, { method: "POST", headers: { Accept: "application/json" }, body: formData })
       if (!res.ok) { toast.error("No se pudo guardar Webchat", { description: getErrorMessage(await res.json().catch(() => null), "Revisá los datos e intentá nuevamente.") }); return }
       const payload = await res.json()
       const savedSettings = { ...webchat, ...(payload.settings?.webchat ?? {}) }
@@ -1124,10 +1095,9 @@ export default function SettingsPanel({
   }
 
   const holidayRequest = async (path: string, method: "POST" | "DELETE", body?: unknown) => {
-    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-    const res = await fetch(`${API_BASE}${path}`, {
+    const res = await apiFetch(path, {
       method,
-      headers: { Accept: "application/json", "Content-Type": "application/json", ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}) },
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
     const payload = await res.json().catch(() => null)
@@ -1184,7 +1154,7 @@ export default function SettingsPanel({
       toast.info("Exportacion iniciada", {
         description: "Se esta descargando el archivo de configuracion del sistema.",
       })
-      window.location.href = `${API_BASE}/api/settings/export`
+      window.location.href = apiUrl("/api/settings/export")
       setExportDialogOpen(false)
     } finally {
       window.setTimeout(() => setExportingConfig(false), 1200)
@@ -1204,7 +1174,7 @@ export default function SettingsPanel({
       const formData = new FormData()
       formData.append("file", importFile)
 
-      const res = await fetch(`${API_BASE}/api/settings/import`, {
+      const res = await apiFetch(`/api/settings/import`, {
         method: "POST",
         headers: {
           Accept: "application/json",

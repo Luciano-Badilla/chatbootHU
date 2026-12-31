@@ -12,6 +12,7 @@ import { AlertTriangle, BarChart3, CalendarDays, ChevronRight, CircleAlert, Cloc
 import { Input } from "shadcn/components/ui/input"
 import { toast } from "sonner"
 import { DateRangePicker, dateFromIso, formatNumericDay, isoFromDate } from "../Components/DateRangePicker"
+import { apiFetch } from "../lib/api"
 
 type Availability = "available" | "paused" | "disconnected"
 type Period = "today" | "week" | "month"
@@ -24,7 +25,6 @@ type Snapshot = { operators: Operator[]; pendingCount: number; maxAssignedChats:
 type TimelineEvent = { id: number; event: string; description: string; created_at?: string | null; chat_id?: number | null; chat_name?: string | null; chat_number?: string | null }
 type Filter = "all" | "available" | "paused" | "full" | "attention" | "inactive"
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || ""
 const states: Record<Availability, { label: string; className: string }> = {
   available: { label: "Disponible", className: "bg-emerald-50 text-emerald-700 hover:bg-emerald-50" },
   paused: { label: "Pausado", className: "bg-amber-50 text-amber-800 hover:bg-amber-50" },
@@ -73,9 +73,8 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
   const [specialtyDraft, setSpecialtyDraft] = useState({ specialty_id: "", name: "", aliases: "", priority: "1" })
   const [savingSpecialties, setSavingSpecialties] = useState(false)
   const shownMetric: Metric | null | undefined = period === "custom" ? rangeMetric?.metrics : selected?.period_metrics[period]
-  const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
   const refresh = async () => {
-    const response = await fetch(`${API_BASE}/api/operator-control/snapshot`)
+    const response = await apiFetch(`/api/operator-control/snapshot`)
     if (!response.ok) return
     const data: Snapshot = await response.json()
     setOperators(data.operators ?? [])
@@ -101,7 +100,7 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
     const availability: Availability = operator.availability === "available" ? "paused" : "available"
     setUpdatingId(operator.id)
     try {
-      const response = await fetch(`${API_BASE}/api/operators/${operator.id}/availability`, { method: "PUT", headers: { "Content-Type": "application/json", ...(csrf() ? { "X-CSRF-TOKEN": csrf()! } : {}) }, body: JSON.stringify({ availability }) })
+      const response = await apiFetch(`/api/operators/${operator.id}/availability`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ availability }) })
       if (!response.ok) throw new Error()
       await refresh()
       toast.success(availability === "paused" ? "Asignación pausada" : "Asignación reanudada")
@@ -112,7 +111,7 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
     setLoadingRange(true); setRangeError(null)
     try {
       const params = new URLSearchParams(range)
-      const res = await fetch(`${API_BASE}/api/operator-control/operators/${operatorId}/metrics?${params}`, { headers: { Accept: "application/json" } })
+      const res = await apiFetch(`/api/operator-control/operators/${operatorId}/metrics?${params}`, { headers: { Accept: "application/json" } })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) { setRangeMetric(null); setRangeError(data?.message ?? "No se pudieron calcular las métricas del rango."); return }
       setRangeMetric({ from: data.from, to: data.to, metrics: data.metrics })
@@ -122,7 +121,7 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
   const openDetail = async (operator: Operator) => {
     setSelected(operator); setTimeline([]); setLoadingTimeline(true); setRangeMetric(null); setRangeError(null)
     if (period === "custom" && appliedRange) void loadRangeMetrics(operator.id, appliedRange)
-    try { const res = await fetch(`${API_BASE}/api/operator-control/operators/${operator.id}/timeline`); if (res.ok) setTimeline((await res.json()).events ?? []) } finally { setLoadingTimeline(false) }
+    try { const res = await apiFetch(`/api/operator-control/operators/${operator.id}/timeline`); if (res.ok) setTimeline((await res.json()).events ?? []) } finally { setLoadingTimeline(false) }
   }
 
   const submitReassignment = async () => {
@@ -130,7 +129,7 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
     setReassigning(true)
     try {
       const automatic = reassignmentTarget === "automatic"
-      const res = await fetch(`${API_BASE}/api/operators/chats/${reassignmentChat.id}/reassign`, { method: "POST", headers: { "Content-Type": "application/json", ...(csrf() ? { "X-CSRF-TOKEN": csrf()! } : {}) }, body: JSON.stringify(automatic ? { automatic: true } : { operator_id: Number(reassignmentTarget) }) })
+      const res = await apiFetch(`/api/operators/chats/${reassignmentChat.id}/reassign`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(automatic ? { automatic: true } : { operator_id: Number(reassignmentTarget) }) })
       if (!res.ok) { const data = await res.json().catch(() => ({})); throw new Error(data.message) }
       const data = await res.json()
       toast.success(data.pending ? "Sin cupo disponible: el chat quedó pendiente de asignación automática" : "Chat reasignado")
@@ -168,9 +167,9 @@ export default function OperatorControl({ operators: initialOperators, pendingCo
     if (!specialtyDialogOperator) return
     setSavingSpecialties(true)
     try {
-      const response = await fetch(`${API_BASE}/api/settings/users/${specialtyDialogOperator.id}/specialties`, {
+      const response = await apiFetch(`/api/settings/users/${specialtyDialogOperator.id}/specialties`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", Accept: "application/json", ...(csrf() ? { "X-CSRF-TOKEN": csrf()! } : {}) },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ assignment_specialties: specialties }),
       })
       const payload = await response.json().catch(() => ({}))

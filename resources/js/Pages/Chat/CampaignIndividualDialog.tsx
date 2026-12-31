@@ -7,6 +7,7 @@ import { Input } from "shadcn/components/ui/input"
 import { Label } from "shadcn/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "shadcn/components/ui/select"
 import type { Chat } from "./ChatPanel"
+import { apiFetch } from "../../lib/api"
 
 type WhatsAppTemplateOption = {
   id: number
@@ -15,8 +16,6 @@ type WhatsAppTemplateOption = {
   body: string
   variable_keys: string[]
 }
-
-const API_BASE = (import.meta.env.VITE_APP_URL || "").replace(/\/$/, "")
 
 // Lo que cambia en el chat tras archivarlo: lo usan el botón "Finalizar atención" (admin) y la campaña individual.
 export const adminArchiveUpdate = (result: any) => ({
@@ -64,7 +63,7 @@ export default function CampaignIndividualDialog({
     setTemplateError(null)
     setTemplatesLoading(true)
 
-    fetch(`${API_BASE}/api/campaign-templates`, { headers: { Accept: "application/json" } })
+    apiFetch(`/api/campaign-templates`, { headers: { Accept: "application/json" } })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}))
         if (!response.ok) throw new Error(payload.message || "No se pudieron cargar las plantillas.")
@@ -109,7 +108,7 @@ export default function CampaignIndividualDialog({
     setTemplateError(null)
 
     try {
-      const response = await fetch(`${API_BASE}/api/message/send-template`, {
+      const response = await apiFetch(`/api/message/send-template`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ chat_id: chat.id, whatsapp_template_id: selectedTemplate.id, variables }),
@@ -125,7 +124,7 @@ export default function CampaignIndividualDialog({
       try {
         if (canAdminister) {
           if (chat.status === "open") {
-            const archiveRes = await fetch(`${API_BASE}/api/chats/${chat.id}/archive`, {
+            const archiveRes = await apiFetch(`/api/chats/${chat.id}/archive`, {
               method: "POST",
               headers: { "Content-Type": "application/json", Accept: "application/json" },
               body: JSON.stringify({}),

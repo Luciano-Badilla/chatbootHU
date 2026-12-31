@@ -10,6 +10,7 @@ import { cn } from "shadcn/lib/utils"
 import { toast } from "sonner"
 import { AppShell, AppShellBackButton } from "../Components/AppShell"
 import { DateRangePicker, formatNumericDay, isoFromDate } from "../Components/DateRangePicker"
+import { apiFetch } from "../lib/api"
 
 
 interface AuditEntry {
@@ -82,7 +83,6 @@ interface AuditPanelProps {
 
 type AuditScope = "configuration" | "messages" | "flows" | "campaigns" | "storage" | "logs"
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || ""
 const AUDIT_PAGE_SIZE = 10
 const AUDIT_FIELD_LABELS: Record<string, string> = {
   timezone: "Zona horaria",
@@ -273,7 +273,7 @@ export default function AuditPanel({
         from: isoFromDate(range.from),
         to: isoFromDate(range.to),
       })
-      const res = await fetch(`${API_BASE}/api/audit/logs?${params.toString()}`, {
+      const res = await apiFetch(`/api/audit/logs?${params.toString()}`, {
         headers: { Accept: "application/json" },
       })
 
@@ -396,7 +396,7 @@ export default function AuditPanel({
     setLoadingAudit(true)
 
     try {
-      const res = await fetch(`${API_BASE}/api/audit/logs?scope=${activeScope}&limit=50`, {
+      const res = await apiFetch(`/api/audit/logs?scope=${activeScope}&limit=50`, {
         headers: {
           Accept: "application/json",
         },
@@ -431,7 +431,7 @@ export default function AuditPanel({
     setLoadingLogs(true)
 
     try {
-      const res = await fetch(`${API_BASE}/api/audit/logs/tail?lines=120`, {
+      const res = await apiFetch(`/api/audit/logs/tail?lines=120`, {
         headers: {
           Accept: "application/json",
         },

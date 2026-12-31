@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "shadcn/components/ui/input"
 import { Label } from "shadcn/components/ui/label"
 import { cn } from "shadcn/lib/utils"
+import { apiFetch } from "../../lib/api"
 
 type AgendaContact = {
   id: number
@@ -20,8 +21,6 @@ interface NewWhatsAppChatDialogProps {
   onOpenChange: (open: boolean) => void
   onOpened: (chatId: number) => void
 }
-
-const API_BASE = (import.meta.env.VITE_APP_URL || "").replace(/\/$/, "")
 
 // Formato internacional: + código de país y número (entre 8 y 15 dígitos). Ej.: +5492612155672 o +14155552671.
 const MANUAL_PHONE_PATTERN = /^\+[1-9]\d{7,14}$/
@@ -52,7 +51,7 @@ export default function NewWhatsAppChatDialog({ open, onOpenChange, onOpened }: 
     setAgendaLoading(true)
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams({ q: agendaQuery.trim() })
-      fetch(`${API_BASE}/api/agenda/contacts?${params.toString()}`, { headers: { Accept: "application/json" } })
+      apiFetch(`/api/agenda/contacts?${params.toString()}`, { headers: { Accept: "application/json" } })
         .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
         .then((payload) => {
           if (cancelled) return
@@ -108,7 +107,7 @@ export default function NewWhatsAppChatDialog({ open, onOpenChange, onOpened }: 
     setError(null)
 
     try {
-      const res = await fetch(`${API_BASE}/api/chats/whatsapp`, {
+      const res = await apiFetch(`/api/chats/whatsapp`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ phone: phoneToOpen, name: nameToOpen }),

@@ -11,6 +11,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-fechas-campanas",
+    date: "31/12/2026",
+    title: "Fechas de campañas con el formato unificado",
+    items: [
+      "En Campañas, la fecha y hora de inicio de las campañas programadas ahora se muestra como día/mes/año (por ejemplo 31/12/2026 16:30).",
+    ],
+  },
+  {
     id: "2026-12-31-fechas",
     date: "31/12/2026",
     title: "Fechas con el mismo formato en todo el sistema",

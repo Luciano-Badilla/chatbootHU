@@ -30,8 +30,9 @@ import { Label } from "shadcn/components/ui/label"
 import { Popover, PopoverContent, PopoverTrigger } from "shadcn/components/ui/popover"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "shadcn/components/ui/select"
 import { cn } from "shadcn/lib/utils"
+import { apiFetch } from "../lib/api"
+import { formatDateTime } from "../lib/format"
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || ""
 const PHONE_HEADERS = ["telefono", "phone", "celular", "whatsapp", "numero", "numero_telefono"]
 
 interface CampaignTemplate {
@@ -348,7 +349,7 @@ export default function CampaignsPanel({
   }, [templateSearch, templates])
 
   const refreshData = async () => {
-    const response = await fetch(`${API_BASE}/api/campaigns`)
+    const response = await apiFetch(`/api/campaigns`)
     if (!response.ok) throw new Error(await responseMessage(response, "No se pudo actualizar campañas"))
     const payload = await response.json()
     setCampaigns(Array.isArray(payload.campaigns) ? payload.campaigns : [])
@@ -469,8 +470,8 @@ export default function CampaignsPanel({
         }))
       }
 
-      const response = await fetch(
-        editingCampaign ? `${API_BASE}/api/campaigns/${editingCampaign.id}` : `${API_BASE}/api/campaigns`,
+      const response = await apiFetch(
+        editingCampaign ? `/api/campaigns/${editingCampaign.id}` : `/api/campaigns`,
         {
         method: editingCampaign ? "PUT" : "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -506,7 +507,7 @@ export default function CampaignsPanel({
   const changeCampaignStatus = async (campaign: Campaign, action: "launch" | "pause") => {
     setBusyCampaignId(campaign.id)
     try {
-      const response = await fetch(`${API_BASE}/api/campaigns/${campaign.id}/${action}`, {
+      const response = await apiFetch(`/api/campaigns/${campaign.id}/${action}`, {
         method: "POST",
         headers: { Accept: "application/json" },
       })
@@ -526,7 +527,7 @@ export default function CampaignsPanel({
   const retryFailedRecipients = async (campaign: Campaign) => {
     setBusyCampaignId(campaign.id)
     try {
-      const response = await fetch(`${API_BASE}/api/campaigns/${campaign.id}/retry-failed`, {
+      const response = await apiFetch(`/api/campaigns/${campaign.id}/retry-failed`, {
         method: "POST",
         headers: { Accept: "application/json" },
       })
@@ -553,7 +554,7 @@ export default function CampaignsPanel({
     setRecipients([])
     setDetailLoading(true)
     try {
-      const response = await fetch(`${API_BASE}/api/campaigns/${campaign.id}`)
+      const response = await apiFetch(`/api/campaigns/${campaign.id}`)
       if (!response.ok) throw new Error(await responseMessage(response, "No se pudo cargar el detalle"))
       const payload = await response.json()
       setDetailCampaign(payload.campaign)
@@ -568,7 +569,7 @@ export default function CampaignsPanel({
   const syncTemplates = async () => {
     setSyncingTemplates(true)
     try {
-      const response = await fetch(`${API_BASE}/api/campaign-templates/sync`, {
+      const response = await apiFetch(`/api/campaign-templates/sync`, {
         method: "POST",
         headers: { Accept: "application/json" },
       })
@@ -757,7 +758,7 @@ export default function CampaignsPanel({
                     {campaign.status === "scheduled" && campaign.scheduled_at ? (
                       <p className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700">
                         <CalendarClock className="h-3.5 w-3.5" />
-                        Inicio: {new Date(campaign.scheduled_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}
+                        Inicio: {formatDateTime(campaign.scheduled_at)}
                       </p>
                     ) : null}
                   </div>
@@ -1252,7 +1253,7 @@ export default function CampaignsPanel({
                   Plantilla: <span className="font-medium">{campaignToLaunch.template?.name}</span>
                 </p>
                 {campaignToLaunch.status === "scheduled" && campaignToLaunch.scheduled_at ? (
-                  <p className="mt-1">Programada para {new Date(campaignToLaunch.scheduled_at).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}.</p>
+                  <p className="mt-1">Programada para {formatDateTime(campaignToLaunch.scheduled_at)}.</p>
                 ) : null}
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
