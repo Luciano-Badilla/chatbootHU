@@ -5,6 +5,7 @@ import { es } from "date-fns/locale"
 import { Button } from "shadcn/components/ui/button"
 import { Calendar } from "shadcn/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "shadcn/components/ui/popover"
+import { formatDate } from "../lib/format"
 
 // Fechas en formato local Y-m-d, que es lo que espera el servidor.
 export function isoFromDate(value: Date) {
@@ -18,15 +19,6 @@ export function isoFromDate(value: Date) {
 export function dateFromIso(value: string) {
   const [year, month, day] = value.split("-").map(Number)
   return new Date(year, month - 1, day)
-}
-
-export function formatIsoDay(value: string) {
-  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric" }).format(dateFromIso(value))
-}
-
-// Formato corto para campos: 31/10/2026.
-export function formatNumericDay(value: string) {
-  return new Intl.DateTimeFormat("es-AR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(dateFromIso(value))
 }
 
 type DateRangePickerProps = {
@@ -47,7 +39,7 @@ export function DateRangePicker({
   onReset,
   resetEnabled = false,
   align = "end",
-  formatDay = formatIsoDay,
+  formatDay = formatDate,
 }: DateRangePickerProps) {
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<DateRange | undefined>(value)

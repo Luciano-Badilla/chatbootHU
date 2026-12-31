@@ -11,6 +11,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-calendario",
+    date: "31/12/2026",
+    title: "Calendario de rangos con fechas unificadas",
+    items: [
+      "En los selectores de rango de fechas (Dashboard, Auditoría, Almacenamiento y Control de operadores), el encabezado del calendario ahora muestra el rango como día/mes/año (por ejemplo 10/12/2026 – 20/12/2026).",
+    ],
+  },
+  {
     id: "2026-12-31-fechas-campanas",
     date: "31/12/2026",
     title: "Fechas de campañas con el formato unificado",

@@ -23,6 +23,12 @@ describe("formatDate", () => {
     expect(formatDate("")).toBe("—")
     expect(formatDate("no es una fecha")).toBe("—")
   })
+
+  it("permite elegir el texto cuando no hay fecha", () => {
+    expect(formatDate(null, "Sin fecha")).toBe("Sin fecha")
+    expect(formatDate("x", "Sin fecha")).toBe("Sin fecha")
+    expect(formatDate("2026-12-31", "Sin fecha")).toBe("31/12/2026")
+  })
 })
 
 describe("formatDateTime", () => {
@@ -34,6 +40,11 @@ describe("formatDateTime", () => {
   it("devuelve guion cuando no hay fecha o es inválida", () => {
     expect(formatDateTime(null)).toBe("—")
     expect(formatDateTime("x")).toBe("—")
+  })
+
+  it("permite elegir el texto cuando no hay fecha", () => {
+    expect(formatDateTime(null, "Sin datos")).toBe("Sin datos")
+    expect(formatDateTime("2026-12-31 16:05:00", "Sin datos")).toBe("31/12/2026 16:05")
   })
 })
 

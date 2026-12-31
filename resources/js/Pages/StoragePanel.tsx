@@ -34,9 +34,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "s
 import { cn } from "shadcn/lib/utils"
 import type { DateRange } from "react-day-picker"
 
-import { DateRangePicker, dateFromIso, formatNumericDay, isoFromDate } from "../Components/DateRangePicker"
+import { DateRangePicker, dateFromIso, isoFromDate } from "../Components/DateRangePicker"
 import { API_BASE, csrfToken } from "../lib/api"
-import { formatBytes, formatDateTime } from "../lib/format"
+import { formatBytes, formatDate, formatDateTime } from "../lib/format"
 
 const PER_PAGE = 25
 const TRASH_BATCH = 500
@@ -386,11 +386,11 @@ export default function StoragePanel() {
       : undefined
   const rangeLabel =
     query.from && query.to
-      ? `${formatNumericDay(query.from)} – ${formatNumericDay(query.to)}`
+      ? `${formatDate(query.from)} – ${formatDate(query.to)}`
       : query.from
-        ? `Desde ${formatNumericDay(query.from)}`
+        ? `Desde ${formatDate(query.from)}`
         : query.to
-          ? `Hasta ${formatNumericDay(query.to)}`
+          ? `Hasta ${formatDate(query.to)}`
           : "Elegir fechas"
   // Un atajo queda azul cuando coincide exactamente con el rango aplicado.
   const presetActive = (preset: (typeof DATE_PRESETS)[number]) =>
@@ -1224,7 +1224,7 @@ export default function StoragePanel() {
                 <DateRangePicker
                   value={rangeFromQuery}
                   align="start"
-                  formatDay={formatNumericDay}
+                  formatDay={formatDate}
                   onApply={(range) =>
                     patchQuery({
                       from: range.from ? isoFromDate(range.from) : "",

@@ -1,6 +1,5 @@
+import { apiFetch } from "./api"
 import { webchatRateLimitHeaders } from "./webchatRateLimit"
-
-const appUrl = String(import.meta.env.VITE_APP_URL ?? "").replace(/\/$/, "")
 
 const base64UrlToBytes = (value: string) => {
   const padded = value + "=".repeat((4 - value.length % 4) % 4)
@@ -8,10 +7,13 @@ const base64UrlToBytes = (value: string) => {
   return Uint8Array.from(decoded, (character) => character.charCodeAt(0))
 }
 
-const csrfHeaders = () => {
-  const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-  return token ? { "X-CSRF-TOKEN": token } : {}
-}
+// Envío JSON con los encabezados de límite de uso del webchat (apiFetch ya agrega Accept y el token CSRF).
+const sendJson = (path: string, method: "POST" | "DELETE", extra: Record<string, string>, body: Record<string, unknown>) =>
+  apiFetch(path, {
+    method,
+    headers: { "Content-Type": "application/json", ...webchatRateLimitHeaders(extra.resume_token) },
+    body: JSON.stringify({ ...extra, ...body }),
+  })
 
 export const getWebPushSubscription = async () => {
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null
@@ -29,7 +31,7 @@ export const subscribeToWebPush = async (path: string, extra: Record<string, str
     : await Notification.requestPermission()
   if (permission !== "granted") throw new Error("No se otorgó permiso para las notificaciones.")
 
-  const keyResponse = await fetch(`${appUrl}/api/push/vapid-public-key`, { headers: { Accept: "application/json", ...webchatRateLimitHeaders(extra.resume_token) } })
+  const keyResponse = await apiFetch(`/api/push/vapid-public-key`, { headers: { Accept: "application/json", ...webchatRateLimitHeaders(extra.resume_token) } })
   const keyData = await keyResponse.json().catch(() => ({}))
   if (!keyResponse.ok || !keyData.enabled || !keyData.public_key) {
     throw new Error("Las notificaciones push todavía no están configuradas en el servidor.")
@@ -45,11 +47,7 @@ export const subscribeToWebPush = async (path: string, extra: Record<string, str
     })
   }
 
-  const saveResponse = await fetch(`${appUrl}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", ...csrfHeaders(), ...webchatRateLimitHeaders(extra.resume_token) },
-    body: JSON.stringify({ ...extra, subscription: subscription.toJSON() }),
-  })
+  const saveResponse = await sendJson(path, "POST", extra, { subscription: subscription.toJSON() })
   const saveData = await saveResponse.json().catch(() => ({}))
   if (!saveResponse.ok) throw new Error(saveData.message || "No se pudo guardar la suscripción push.")
 
@@ -60,11 +58,7 @@ export const isWebPushSubscriptionEnabled = async (path: string, extra: Record<s
   const subscription = await getWebPushSubscription()
   if (!subscription || Notification.permission !== "granted") return false
 
-  const response = await fetch(`${appUrl}${path}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json", ...csrfHeaders(), ...webchatRateLimitHeaders(extra.resume_token) },
-    body: JSON.stringify({ ...extra, endpoint: subscription.endpoint }),
-  })
+  const response = await sendJson(path, "POST", extra, { endpoint: subscription.endpoint })
   if (!response.ok) return false
   const data = await response.json().catch(() => ({}))
   return data.enabled === true
@@ -74,11 +68,7 @@ export const unsubscribeFromWebPush = async (path: string, extra: Record<string,
   const subscription = await getWebPushSubscription()
   if (!subscription) return
 
-  const response = await fetch(`${appUrl}${path}`, {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json", Accept: "application/json", ...csrfHeaders(), ...webchatRateLimitHeaders(extra.resume_token) },
-    body: JSON.stringify({ ...extra, endpoint: subscription.endpoint }),
-  })
+  const response = await sendJson(path, "DELETE", extra, { endpoint: subscription.endpoint })
   if (!response.ok) throw new Error("No se pudo desactivar la suscripción push.")
   await subscription.unsubscribe()
 }

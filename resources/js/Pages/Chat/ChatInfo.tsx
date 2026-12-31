@@ -16,6 +16,8 @@ import { mqttWebSocketUrl } from "../../lib/mqtt"
 import { formatDistanceToNow, format, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
 import type { Chat, ChatVariable } from "./ChatPanel"
+import { apiFetch, apiUrl } from "../../lib/api"
+import { formatDate, formatDateTime } from "../../lib/format"
 
 interface ChatInfoProps {
   chat?: Chat
@@ -112,8 +114,6 @@ type PendingAdminAction = {
   requiresReason: boolean
   onSuccess: (payload: any) => void
 }
-
-const API_BASE = (import.meta.env.VITE_APP_URL || "").replace(/\/$/, "")
 
 const ensureLeaflet = async () => {
   const win = window as any
@@ -471,7 +471,7 @@ export default function ChatInfo({
     }
 
     let cancelled = false
-    fetch(`${API_BASE}/api/chats/${chat.id}/audit?limit=100`)
+    apiFetch(`/api/chats/${chat.id}/audit?limit=100`)
       .then((response) => response.ok ? response.json() : Promise.reject())
       .then((payload) => {
         if (cancelled) return
@@ -502,27 +502,9 @@ export default function ChatInfo({
     setLastMessageAt(chat?.timestamp ?? null)
   }, [chat?.timestamp])
 
-  const formatDateSafe = (raw?: string | null) => {
-    if (!raw) return "Sin datos"
-    try {
-      const parsed = raw.includes("T") ? parseISO(raw) : new Date(raw.replace(" ", "T"))
-      if (isNaN(parsed.getTime())) return "Sin datos"
-      return format(parsed, "dd/MM/yyyy HH:mm")
-    } catch {
-      return "Sin datos"
-    }
-  }
+  const formatDateSafe = (raw?: string | null) => formatDateTime(raw, "Sin datos")
 
-  const formatDateOnlySafe = (rawDate?: string | null) => {
-    if (!rawDate) return "Sin fecha"
-    try {
-      const parsed = rawDate.includes("T") ? parseISO(rawDate) : new Date(rawDate.replace(" ", "T"))
-      if (isNaN(parsed.getTime())) return rawDate
-      return format(parsed, "dd/MM/yyyy")
-    } catch {
-      return rawDate
-    }
-  }
+  const formatDateOnlySafe = (rawDate?: string | null) => formatDate(rawDate, rawDate || "Sin fecha")
 
   const formatRelativeSafe = (raw?: string | null) => {
     if (!raw) return "Sin actividad reciente"
@@ -541,7 +523,7 @@ export default function ChatInfo({
     let cancelled = false
     setTotalMessages(null)
 
-    fetch(`${API_BASE}/api/chat/messages/${chat.id}?limit=10`)
+    apiFetch(`/api/chat/messages/${chat.id}?limit=10`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data) => {
         const list = Array.isArray(data) ? data : (data?.messages ?? [])
@@ -575,7 +557,7 @@ export default function ChatInfo({
   const resolveMediaUrl = (url: string) => {
     if (!url) return url
     if (url.startsWith("http://") || url.startsWith("https://")) return url
-    return `${API_BASE}${url.startsWith("/") ? "" : "/"}${url}`
+    return apiUrl(url.startsWith("/") ? url : `/${url}`)
   }
 
   const mediaFiltered = useMemo(() => {
@@ -841,7 +823,7 @@ export default function ChatInfo({
 
     if (!chat?.id) return
 
-    fetch(`${API_BASE}/api/chats/${chat.id}/media?limit=80`)
+    apiFetch(`/api/chats/${chat.id}/media?limit=80`)
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data) => {
         const list: MediaItem[] = data.media ?? data ?? []
@@ -1048,7 +1030,7 @@ export default function ChatInfo({
     setBotEnabled(nextEnabled)
 
     try {
-      const res = await fetch(`${API_BASE}/api/chats/${chat.id}/bot`, {
+      const res = await apiFetch(`/api/chats/${chat.id}/bot`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1078,7 +1060,7 @@ export default function ChatInfo({
     const timeout = window.setTimeout(() => controller.abort(), 10000)
 
     try {
-      const res = await fetch(`${API_BASE}/api/chats/${chat.id}/bot/reset`, {
+      const res = await apiFetch(`/api/chats/${chat.id}/bot/reset`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -1114,7 +1096,7 @@ export default function ChatInfo({
   useEffect(() => {
     if (!canReassign) return
     let cancelled = false
-    fetch(`${API_BASE}/api/operator-control/snapshot`)
+    apiFetch(`/api/operator-control/snapshot`)
       .then((response) => response.ok ? response.json() : Promise.reject())
       .then((payload) => {
         if (!cancelled) setAdminOperators(Array.isArray(payload.operators) ? payload.operators : [])
@@ -1143,7 +1125,7 @@ export default function ChatInfo({
     setAdminMessage(null)
     setAdminModalError(null)
     try {
-      const response = await fetch(pendingAdminAction.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...pendingAdminAction.body, ...(reason ? { reason } : {}) }) })
+      const response = await apiFetch(pendingAdminAction.url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...pendingAdminAction.body, ...(reason ? { reason } : {}) }) })
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.message || "No se pudo completar la acción.")
       pendingAdminAction.onSuccess(payload)
@@ -1186,7 +1168,7 @@ export default function ChatInfo({
     setAdminMessage(null)
     setAdminModalError(null)
     try {
-      const response = await fetch(`${API_BASE}/api/chats/${chat.id}/reassign`, {
+      const response = await apiFetch(`/api/chats/${chat.id}/reassign`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ automatic: false, operator_id: operatorId, reason }),
@@ -1212,7 +1194,7 @@ export default function ChatInfo({
     setPendingAdminAction({
       title: "Finalizar atención",
       description: "Se liberará al operador, se archivará el chat y se reactivará el bot.",
-      url: `${API_BASE}/api/chats/${chat.id}/archive`,
+      url: `/api/chats/${chat.id}/archive`,
       body: {},
       requiresReason: false,
       onSuccess: (result) => {
@@ -1230,7 +1212,7 @@ export default function ChatInfo({
     setPendingAdminAction({
       title: "Reabrir chat",
       description: "El chat se reabrirá para atención manual y el bot permanecerá apagado.",
-      url: `${API_BASE}/api/chats/${chat.id}/reopen`,
+      url: `/api/chats/${chat.id}/reopen`,
       body: {},
       requiresReason: false,
       onSuccess: (result) => {
@@ -1262,7 +1244,7 @@ export default function ChatInfo({
     setAuditOpen(true)
     setAuditLoading(true)
     try {
-      const response = await fetch(`${API_BASE}/api/chats/${chat.id}/audit?limit=500`)
+      const response = await apiFetch(`/api/chats/${chat.id}/audit?limit=500`)
       const payload = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(payload.message || "No se pudo cargar el historial.")
       setAuditLogs(Array.isArray(payload.logs) ? payload.logs : [])

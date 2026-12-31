@@ -9,6 +9,7 @@ import { ArrowLeft, KeyRound, Loader2, ShieldCheck } from "lucide-react"
 
 import { AppSidebar } from "./AppSidebar"
 import ChangelogDialog from "./ChangelogDialog"
+import { apiFetch } from "../lib/api"
 
 type AppShellProps = {
   currentPath: string
@@ -50,7 +51,7 @@ export function AppShell({
     if (!isOperator) return
 
     const heartbeat = () => {
-      fetch(`${import.meta.env.VITE_APP_URL}/api/operators/me/heartbeat`, {
+      apiFetch(`/api/operators/me/heartbeat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
       }).catch(() => undefined)

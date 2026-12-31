@@ -6,6 +6,7 @@ import { AppShell, AppShellBackButton } from "../Components/AppShell"
 import WebPushButton from "../Components/WebPushButton"
 import { ChatPanel } from "./Chat/ChatPanel"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "shadcn/components/ui/select"
+import { apiFetch, apiUrl } from "../lib/api"
 
 type Availability = "available" | "paused"
 
@@ -24,8 +25,7 @@ function OperatorStatusSelect() {
   const changeAvailability = async (value: Availability) => {
     setSaving(true)
     try {
-      const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/operators/me/availability`, { method: "POST", headers: { "Content-Type": "application/json", ...(csrfToken ? { "X-CSRF-TOKEN": csrfToken } : {}) }, body: JSON.stringify({ availability: value }) })
+      const response = await apiFetch(`/api/operators/me/availability`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ availability: value }) })
       if (!response.ok) throw new Error()
       setAvailability(value)
     } finally { setSaving(false) }
@@ -50,7 +50,7 @@ export default function MessagePanel() {
       currentPath="/chat-panel"
       title="Panel de Mensajes"
       subtitle="Atencion en tiempo real de conversaciones y derivaciones."
-      leading={<AppShellBackButton onClick={() => (window.location.href = `${import.meta.env.VITE_APP_URL}/dashboard`)} />}
+      leading={<AppShellBackButton onClick={() => (window.location.href = apiUrl("/dashboard"))} />}
       actions={<><OperatorStatusSelect /><WebPushButton /></>}
       contentClassName="flex-1 min-h-0 p-0"
       fullHeight

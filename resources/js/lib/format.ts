@@ -13,7 +13,9 @@ function toDate(value: string | Date | null | undefined): Date | null {
   } else {
     const match = DATE_ONLY.exec(value)
     // "2026-12-31" se interpreta como día local, no como medianoche UTC (que mostraría el día anterior).
-    date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(value)
+    // "2026-12-31 16:05:00" (con espacio, como lo manda MySQL) se normaliza a ISO para que todos los navegadores lo lean igual.
+    const iso = value.replace(/^(\d{4}-\d{2}-\d{2}) (\d)/, "$1T$2")
+    date = match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(iso)
   }
 
   return Number.isNaN(date.getTime()) ? null : date
@@ -23,17 +25,17 @@ function pad(value: number): string {
   return String(value).padStart(2, "0")
 }
 
-/** dd/mm/aaaa */
-export function formatDate(value: string | Date | null | undefined): string {
+/** dd/mm/aaaa. Si no hay fecha o es inválida devuelve `empty` ("—" por defecto). */
+export function formatDate(value: string | Date | null | undefined, empty: string = EMPTY): string {
   const date = toDate(value)
-  if (!date) return EMPTY
+  if (!date) return empty
   return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()}`
 }
 
-/** dd/mm/aaaa HH:mm (24 horas, hora local) */
-export function formatDateTime(value: string | Date | null | undefined): string {
+/** dd/mm/aaaa HH:mm (24 horas, hora local). Si no hay fecha o es inválida devuelve `empty`. */
+export function formatDateTime(value: string | Date | null | undefined, empty: string = EMPTY): string {
   const date = toDate(value)
-  if (!date) return EMPTY
+  if (!date) return empty
   return `${formatDate(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 

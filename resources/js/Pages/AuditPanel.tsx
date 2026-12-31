@@ -9,8 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "s
 import { cn } from "shadcn/lib/utils"
 import { toast } from "sonner"
 import { AppShell, AppShellBackButton } from "../Components/AppShell"
-import { DateRangePicker, formatNumericDay, isoFromDate } from "../Components/DateRangePicker"
+import { DateRangePicker, isoFromDate } from "../Components/DateRangePicker"
 import { apiFetch } from "../lib/api"
+import { formatDate } from "../lib/format"
 
 
 interface AuditEntry {
@@ -304,7 +305,7 @@ export default function AuditPanel({
 
   const auditRangeLabel =
     auditRange?.from && auditRange?.to
-      ? `${formatNumericDay(isoFromDate(auditRange.from))} – ${formatNumericDay(isoFromDate(auditRange.to))}`
+      ? `${formatDate(isoFromDate(auditRange.from))} – ${formatDate(isoFromDate(auditRange.to))}`
       : "Todas las fechas"
 
   const auditActorOptions = useMemo(() => {
@@ -552,7 +553,7 @@ export default function AuditPanel({
                     <DateRangePicker
                       value={auditRange}
                       align="end"
-                      formatDay={formatNumericDay}
+                      formatDay={formatDate}
                       onApply={applyAuditRange}
                       trigger={
                         <button
