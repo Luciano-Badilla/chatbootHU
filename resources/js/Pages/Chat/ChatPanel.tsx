@@ -143,9 +143,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
   const syncChatsInFlightRef = useRef(false)
   const startupCurtainResolvedRef = useRef(false)
   const startupCurtainStartedAtRef = useRef(Date.now())
-  const lastOperatorStateRef = useRef<Record<string, boolean>>({})
-  const operatorRequestInFlightRef = useRef<Record<string, boolean>>({})
-  const pendingOperatorStateRef = useRef<Record<string, boolean | undefined>>({})
   const didRestoreSelectionFromDbRef = useRef(false)
   const waitingForChatReleaseRef = useRef<Record<string, boolean>>({})
   const [viewerReadOnlyChatId, setViewerReadOnlyChatId] = useState<string | null>(null)
@@ -362,10 +359,9 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
 
   const leaveChatWithoutFinishing = async () => {
     if (!finishAttentionPrompt) return
-    const { chatId, nextChatId } = finishAttentionPrompt
+    const { nextChatId } = finishAttentionPrompt
     setFinishingAttention(true)
     try {
-      await updateOperatorPresence(chatId, false)
       continueAfterFinishPrompt(nextChatId)
     } finally {
       setFinishingAttention(false)
@@ -388,7 +384,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
         return
       }
 
-      lastOperatorStateRef.current[chatId] = false
       setChats((prevChats) =>
         prevChats.map((chat) =>
           String(chat.id) === chatId
@@ -788,114 +783,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     }
   }, [dismissStartupCurtain, requestChatPage, syncChatsFromDb])
 
-  const updateOperatorPresence = async (chatId: string, active: boolean, keepalive = false) => {
-    // La asignación ya la resuelve el backend al entrar al handoff. Abrir o salir no la modifica.
-    return
-    if (!chatId) return
-    if (active && !authUser?.id) return
-    const normalizedChatId = String(chatId)
-    if (operatorRequestInFlightRef.current[normalizedChatId]) {
-      pendingOperatorStateRef.current[normalizedChatId] = active
-      return
-    }
-    if (lastOperatorStateRef.current[normalizedChatId] === active) return
-    lastOperatorStateRef.current[normalizedChatId] = active
-    operatorRequestInFlightRef.current[normalizedChatId] = true
-    pendingOperatorStateRef.current[normalizedChatId] = undefined
-
-    // 1) reflejo inmediato local
-    setChats((prevChats) =>
-      prevChats.map((c) =>
-        String(c.id) === normalizedChatId
-          ? {
-            ...c,
-            operator_id: active ? (authUser?.id ?? null) : null,
-            operator_name: active ? (authUser?.name ?? null) : null,
-          }
-          : c,
-      ),
-    )
-
-    // 2) esquema hibrido: emite por websocket y persiste en DB
-    const client = mqttClientRef.current
-    if (client?.connected) {
-      const payload = {
-        chat_id: Number(normalizedChatId),
-        active,
-        operator_id: authUser?.id ?? null,
-        operator_name: authUser?.name ?? null,
-        source: "frontend",
-        ts: new Date().toISOString(),
-      }
-      client.publish(`operator/chat/${normalizedChatId}`, JSON.stringify(payload))
-    }
-
-    // 3) persisto en DB (source of truth)
-    try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/${normalizedChatId}/operator`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        keepalive,
-        body: JSON.stringify({
-          active,
-          operator_id: authUser?.id ?? null,
-          operator_name: authUser?.name ?? null,
-        }),
-      })
-
-      if (!res.ok) {
-        if (res.status === 409) {
-          const conflictData = await res.json()
-          setChats((prevChats) =>
-            prevChats.map((c) =>
-              String(c.id) === normalizedChatId
-                ? {
-                  ...c,
-                  operator_id: conflictData.operator_id ?? null,
-                  operator_name: conflictData.operator_name ?? null,
-                }
-                : c,
-            ),
-          )
-          setOperatorConflict({
-            chatId: normalizedChatId,
-            operatorId: conflictData.operator_id ?? null,
-            operatorName: conflictData.operator_name ?? null,
-          })
-          lastOperatorStateRef.current[normalizedChatId] = false
-          return
-        }
-        lastOperatorStateRef.current[normalizedChatId] = !active
-        console.error("Error guardando operador del chat:", await res.text())
-        return
-      }
-
-      const okData = await res.json()
-      setChats((prevChats) =>
-        prevChats.map((c) =>
-          String(c.id) === normalizedChatId
-            ? {
-              ...c,
-              operator_id: okData.operator_id ?? null,
-              operator_name: okData.operator_name ?? null,
-            }
-            : c,
-        ),
-      )
-      lastOperatorStateRef.current[normalizedChatId] = Boolean(okData.active)
-    } catch (error) {
-      lastOperatorStateRef.current[normalizedChatId] = !active
-      console.error("Error actualizando operador del chat:", error)
-    } finally {
-      operatorRequestInFlightRef.current[normalizedChatId] = false
-      const pending = pendingOperatorStateRef.current[normalizedChatId]
-      pendingOperatorStateRef.current[normalizedChatId] = undefined
-      if (typeof pending === "boolean" && pending !== lastOperatorStateRef.current[normalizedChatId]) {
-        updateOperatorPresence(normalizedChatId, pending)
-      }
-    }
-  }
-
   useEffect(() => {
     const previousChatId = previousSelectedChatIdRef.current
     const currentChatId = String(selectedChatId || "")
@@ -905,7 +792,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
       if (viewerReadOnlyChatId === previousChatId) {
         setViewerReadOnlyChatId(null)
       }
-      updateOperatorPresence(previousChatId, false)
     }
     if (currentChatId && previousChatId !== currentChatId) {
       const currentChat = chats.find((c) => String(c.id) === currentChatId)
@@ -922,7 +808,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
           operatorId: currentChat?.operator_id ?? null,
           operatorName: currentChat?.operator_name ?? null,
         })
-        lastOperatorStateRef.current[currentChatId] = false
         previousSelectedChatIdRef.current = currentChatId
         return
       }
@@ -930,7 +815,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
       waitingForChatReleaseRef.current[currentChatId] = false
       setViewerReadOnlyChatId(null)
       setOperatorConflict(null)
-      updateOperatorPresence(currentChatId, true)
     }
 
     previousSelectedChatIdRef.current = currentChatId
