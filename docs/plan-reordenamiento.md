@@ -3,7 +3,7 @@
 Tareas ordenadas de menor a mayor riesgo. Cada una se marca al terminarla.
 El detalle de las pruebas de cada punto está en [plan-de-testeo-refactor.md](plan-de-testeo-refactor.md).
 
-Leyenda: ✅ corregido · ⏳ pendiente
+Leyenda: ✅ corregido · 🔄 en curso · ⏳ pendiente
 
 ## Completado antes de esta lista
 
@@ -23,13 +23,16 @@ Leyenda: ✅ corregido · ⏳ pendiente
 | 2 | Prerrequisito de pruebas (`phpunit.xml` y guardia en `tests/`) | Muy bajo | ✅ 31/12/2026 |
 | 3 | Candado del punto 4 (prueba que falla si vuelve un `env()` en `app/`) | Muy bajo | ✅ 31/12/2026 |
 | 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ✅ 31/12/2026 |
-| 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ✅ 31/12/2026 |
+| 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | 🔄 tandas 1 y 2 hechas (31/12/2026); faltan la 3 y la 4 |
 | 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ⏳ |
 | 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ⏳ |
 | 8 | Punto 2: publicador MQTT único | Medio | ⏳ |
 | 9 | Punto 7: partir los componentes gigantes del frontend | Medio | ⏳ |
 | 10 | Duplicados en `BotInactivityService` (los dos bloques de archivado) | Medio | ⏳ |
 | 11 | Punto 6: partir `WhatsAppController` | Alto | ⏳ |
+| 12 | Una sola función para las 3 pruebas de integraciones de `SettingsPanel` (aviso del script de revisión) | Bajo | ⏳ |
+| 13 | Miniaturas de Almacenamiento: permisos de `storage/app/storage-thumbs` (error 500) y archivos ausentes en disco (404) | Bajo | ⏳ |
+| 14 | Compresor de imágenes para que los archivos no llenen el disco tan rápido | Medio | ⏳ a diseñar |
 
 `config:cache` queda fuera de la lista: es una decisión de despliegue y no una tarea de código.
 
@@ -54,3 +57,19 @@ Leyenda: ✅ corregido · ⏳ pendiente
 **5. Capa común del frontend (primera tanda).** Nuevos `resources/js/lib/api.ts` (`API_BASE` única sin barra final, `csrfToken`, `apiUrl`, `apiFetch`, `getErrorMessage`) y `resources/js/lib/format.ts` (`formatDate` dd/mm/aaaa, `formatDateTime`, `formatBytes`, `formatNumber`), con 11 pruebas en `format.test.ts` (vitest 2, `npm test`; funciones puras, sin base ni servidor). Migradas: QuickRepliesPanel y AgendaPanel (fetch → `apiFetch`), StoragePanel, Dashboard, MyProfile y SettingsPanel (formatos y `getErrorMessage`). Cambio visible: las fechas del Dashboard, Mi perfil y Almacenamiento pasan a dd/mm/aaaa (`formatCompactDate` del Dashboard, de 2 dígitos de año, queda aparte). **Quedan por migrar** las otras ~9 pantallas con su propio `API_BASE`, ~95 `fetch` y las lecturas del token CSRF: se hace en tandas posteriores, sin urgencia.
 
 **5 (tanda 2).** Migrados a `apiFetch`: AuditPanel, CampaignsPanel, OperatorControl, SettingsPanel, NewWhatsAppChatDialog y CampaignIndividualDialog (≈37 `fetch`); se eliminaron 6 lecturas/ayudantes manuales del token CSRF y las últimas definiciones de `API_BASE` con `VITE_API_BASE_URL`. Las fechas de inicio de campañas pasan a `formatDateTime`. Probado con navegador (Playwright en contenedor descartable): Auditoría, Control de operadores, Campañas, Configuración (solo validación inválida, sin guardar), campaña individual real sobre el chat de prueba y campaña programada (texto "Inicio:" verificado). **Pendiente:** extraer a una función las 3 llamadas repetidas a `/api/settings/integrations/test` de SettingsPanel. **Quedan por migrar** (tandas 3 y 4): ChatInfo, Webchat, MessagePanel, AppShell, webPush, ChatSidebar, ChatPanel, ChatMain, BotFlowBuilder y los formateadores del calendario.
+
+## Tareas agregadas después
+
+**12. Pruebas de integraciones de `SettingsPanel`.** `handleTestAlephoo`, `handleTestAdditionalIntegration` y la prueba por catálogo arman cada una el mismo envío a `/api/settings/integrations/test` (URL, clave y timeout de Alephoo, datos de Alephoo v3 y de Autogestión). Hay que extraer una función `probarIntegracion(campos propios)` que arme el cuerpo común. Ya estaba duplicado antes de la tanda 2. Riesgo bajo, pero **no se puede probar con clics** porque llama a sistemas externos reales: se verifica compilando y comparando campo por campo lo que envía cada llamada antes y después.
+
+**13. Miniaturas de Almacenamiento.** En la prueba con navegador del 31/12/2026, de 35 miniaturas pedidas: 22 dieron 500 y 13 dieron 404; ninguna cargó.
+- **500:** `www-data` no puede crear `storage/app/storage-thumbs` (`storage/app` es de `hospital:www-data` con modo 755). Arreglo: crear esa carpeta vacía con dueño `www-data` (requiere autorización: modifica el servidor).
+- **404:** `thumbnailPath` devuelve nulo; puede ser que el archivo original ya no exista en disco o que la imagen no se pudo procesar. Hay que investigar cuál de las dos causas es y cuántos casos hay.
+- En pantalla no se rompe (muestra el ícono de imagen), pero los operadores no ven vistas previas.
+
+**14. Compresor de imágenes (a diseñar).** Las imágenes llegan en alta calidad y pesan mucho: Almacenamiento mostró 9 GB usados, 11.446 adjuntos de chats y 168 GB libres. Preguntas a resolver antes de implementar:
+- Si comprime al recibir (WhatsApp ya recomprime las que recibe; las de webchat y las del operador no) o también de forma retroactiva sobre lo existente.
+- Si reemplaza el original o guarda una copia: reemplazar libera disco pero es irreversible. Hay que decidir si alguna imagen (por ejemplo clínica) debe conservarse sin pérdida.
+- Calidad y tamaño máximo objetivo, formatos (JPEG/PNG/WebP) y dónde corre (cola `campaigns` o una nueva).
+- Cómo medir el ahorro: Almacenamiento ya tiene el resumen por categoría. Con backup previo y `--dry-run` que informe cuánto se ahorraría antes de tocar un solo archivo.
+- Riesgo medio-alto por el reemplazo de archivos: se entrega apagado y acotado, como todo comportamiento automático nuevo.
