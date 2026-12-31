@@ -3,6 +3,7 @@ import { Contact, Loader2, Plus, Search, Trash2, Undo2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { AppShell } from "../Components/AppShell"
+import { apiFetch } from "../lib/api"
 import { Button } from "shadcn/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "shadcn/components/ui/card"
 import {
@@ -15,7 +16,6 @@ import {
 import { Input } from "shadcn/components/ui/input"
 import { cn } from "shadcn/lib/utils"
 
-const API_BASE = import.meta.env.VITE_APP_URL || ""
 
 type AgendaContact = {
   id?: number
@@ -76,7 +76,7 @@ export default function AgendaPanel() {
     try {
       const params = new URLSearchParams()
       if (query.trim()) params.set("q", query.trim())
-      const res = await fetch(`${API_BASE}/api/agenda/contacts?${params.toString()}`)
+      const res = await apiFetch(`/api/agenda/contacts?${params.toString()}`)
       const data = await res.json()
       setContacts(Array.isArray(data.contacts) ? data.contacts : [])
     } catch (error) {
@@ -93,7 +93,7 @@ export default function AgendaPanel() {
       const params = new URLSearchParams()
       params.set("trashed", "1")
       if (trashQuery.trim()) params.set("q", trashQuery.trim())
-      const res = await fetch(`${API_BASE}/api/agenda/contacts?${params.toString()}`)
+      const res = await apiFetch(`/api/agenda/contacts?${params.toString()}`)
       const data = await res.json()
       setTrashedContacts(Array.isArray(data.contacts) ? data.contacts : [])
     } catch (error) {
@@ -170,8 +170,8 @@ export default function AgendaPanel() {
         formatted_name: displayName || "Contacto",
         phone: normalizeContactPhone(selected.phone ?? ""),
       }
-      const res = await fetch(
-        selected.id ? `${API_BASE}/api/agenda/contacts/${selected.id}` : `${API_BASE}/api/agenda/contacts`,
+      const res = await apiFetch(
+        selected.id ? `/api/agenda/contacts/${selected.id}` : `/api/agenda/contacts`,
         {
           method: selected.id ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -201,7 +201,7 @@ export default function AgendaPanel() {
     if (!contact.id) return
     setDeletingId(contact.id)
     try {
-      const res = await fetch(`${API_BASE}/api/agenda/contacts/${contact.id}`, { method: "DELETE" })
+      const res = await apiFetch(`/api/agenda/contacts/${contact.id}`, { method: "DELETE" })
       if (!res.ok) throw new Error(await res.text())
       toast.success("Contacto enviado a papelera")
       if (selected.id === contact.id) {
@@ -221,7 +221,7 @@ export default function AgendaPanel() {
     if (!contact.id) return
     setRestoringId(contact.id)
     try {
-      const res = await fetch(`${API_BASE}/api/agenda/contacts/${contact.id}/restore`, { method: "POST" })
+      const res = await apiFetch(`/api/agenda/contacts/${contact.id}/restore`, { method: "POST" })
       if (!res.ok) throw new Error(await res.text())
       toast.success("Contacto restaurado")
       await loadTrash()
@@ -238,7 +238,7 @@ export default function AgendaPanel() {
     if (!contact.id) return
     setForceDeletingId(contact.id)
     try {
-      const res = await fetch(`${API_BASE}/api/agenda/contacts/${contact.id}/force`, { method: "DELETE" })
+      const res = await apiFetch(`/api/agenda/contacts/${contact.id}/force`, { method: "DELETE" })
       if (!res.ok) throw new Error(await res.text())
       toast.success("Contacto eliminado definitivamente")
       await loadTrash()

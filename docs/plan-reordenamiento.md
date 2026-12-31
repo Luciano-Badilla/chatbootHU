@@ -23,7 +23,7 @@ Leyenda: ✅ corregido · ⏳ pendiente
 | 2 | Prerrequisito de pruebas (`phpunit.xml` y guardia en `tests/`) | Muy bajo | ✅ 31/12/2026 |
 | 3 | Candado del punto 4 (prueba que falla si vuelve un `env()` en `app/`) | Muy bajo | ✅ 31/12/2026 |
 | 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ✅ 31/12/2026 |
-| 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ⏳ |
+| 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ✅ 31/12/2026 |
 | 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ⏳ |
 | 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ⏳ |
 | 8 | Punto 2: publicador MQTT único | Medio | ⏳ |
@@ -50,3 +50,5 @@ Leyenda: ✅ corregido · ⏳ pendiente
 **3. Candado del punto 4.** `tests/Unit/NoEnvOutsideConfigTest.php` recorre `app/`, `routes/`, `bootstrap/`, `database/` y `resources/views/` con el analizador de PHP (ignora comentarios, textos y métodos llamados `env`). No arranca la aplicación ni usa la base. El detector se verificó sin PHPUnit con 9 casos de prueba: encuentra 19 llamadas en un commit viejo del controlador y 0 en el código actual.
 
 **4. Campos del aviso de falta de operadores.** `SettingsController` lee, valida (1 a 120 minutos; texto hasta 2000 caracteres) y guarda `bot.no_operators_notice_minutes` y `bot.no_operators_message`; `SettingsPanel` tiene un grupo nuevo "Aviso por falta de operadores". Los valores por defecto y los nombres de clave viven una sola vez, como constantes públicas de `BotInactivityService`. Auditoría (`AuditService`, `AuditPanel`) con nombres legibles, changelog y `npm run build` hechos. Mientras nadie edite los campos, el comportamiento no cambia (5 minutos y el texto actual).
+
+**5. Capa común del frontend (primera tanda).** Nuevos `resources/js/lib/api.ts` (`API_BASE` única sin barra final, `csrfToken`, `apiUrl`, `apiFetch`, `getErrorMessage`) y `resources/js/lib/format.ts` (`formatDate` dd/mm/aaaa, `formatDateTime`, `formatBytes`, `formatNumber`), con 11 pruebas en `format.test.ts` (vitest 2, `npm test`; funciones puras, sin base ni servidor). Migradas: QuickRepliesPanel y AgendaPanel (fetch → `apiFetch`), StoragePanel, Dashboard, MyProfile y SettingsPanel (formatos y `getErrorMessage`). Cambio visible: las fechas del Dashboard, Mi perfil y Almacenamiento pasan a dd/mm/aaaa (`formatCompactDate` del Dashboard, de 2 dígitos de año, queda aparte). **Quedan por migrar** las otras ~9 pantallas con su propio `API_BASE`, ~95 `fetch` y las lecturas del token CSRF: se hace en tandas posteriores, sin urgencia.

@@ -11,6 +11,14 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-fechas",
+    date: "31/12/2026",
+    title: "Fechas con el mismo formato en todo el sistema",
+    items: [
+      "Las fechas del Dashboard, de Mi perfil y de Almacenamiento ahora se muestran siempre como día/mes/año (por ejemplo 31/12/2026).",
+    ],
+  },
+  {
     id: "2026-12-31-aviso-config",
     date: "31/12/2026",
     title: "Aviso por falta de operadores configurable",

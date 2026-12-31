@@ -8,18 +8,13 @@ import { Badge } from "shadcn/components/ui/badge"
 import { Button } from "shadcn/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "shadcn/components/ui/card"
 import { Input } from "shadcn/components/ui/input"
+import { formatDate } from "../lib/format"
 
 type ProfileData = {
   name: string
   email: string
   role: string
   created_at: string | null
-}
-
-function formatDate(value: string | null) {
-  if (!value) return "—"
-  const date = new Date(`${value}T00:00:00`)
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleDateString("es-AR", { day: "numeric", month: "long", year: "numeric" })
 }
 
 function Field({

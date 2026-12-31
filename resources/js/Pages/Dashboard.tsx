@@ -39,6 +39,7 @@ import { Badge } from "shadcn/components/ui/badge"
 import { Button } from "shadcn/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "shadcn/components/ui/card"
 import { DateRangePicker, dateFromIso, isoFromDate } from "../Components/DateRangePicker"
+import { formatDate, formatNumber } from "../lib/format"
 
 const APP_URL = import.meta.env.VITE_APP_URL || ""
 
@@ -215,15 +216,6 @@ function ActivityDirectionIcon({ activityKey, className }: { activityKey: Activi
 
 function navigateTo(path: string) {
   window.location.href = `${APP_URL}${path}`
-}
-
-function formatNumber(value: number) {
-  return new Intl.NumberFormat("es-AR").format(value)
-}
-
-function formatDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number)
-  return new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric" }).format(new Date(year, month - 1, day))
 }
 
 function formatCompactDate(value: string) {

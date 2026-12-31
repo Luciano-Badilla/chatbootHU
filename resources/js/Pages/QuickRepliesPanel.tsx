@@ -3,12 +3,11 @@ import { Loader2, MessageSquareText, Pencil, Plus, Search, Trash2 } from "lucide
 import { toast } from "sonner"
 
 import { AppShell } from "../Components/AppShell"
+import { apiFetch } from "../lib/api"
 import { Button } from "shadcn/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "shadcn/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "shadcn/components/ui/dialog"
 import { Input } from "shadcn/components/ui/input"
-
-const API_BASE = import.meta.env.VITE_APP_URL || ""
 
 type QuickReply = {
   id?: number
@@ -33,7 +32,7 @@ export default function QuickRepliesPanel() {
     try {
       const params = new URLSearchParams()
       if (query.trim()) params.set("q", query.trim())
-      const response = await fetch(`${API_BASE}/api/quick-replies?${params.toString()}`)
+      const response = await apiFetch(`/api/quick-replies?${params.toString()}`)
       if (!response.ok) throw new Error(await response.text())
       const data = await response.json()
       setReplies(Array.isArray(data.quick_replies) ? data.quick_replies : [])
@@ -63,8 +62,8 @@ export default function QuickRepliesPanel() {
 
     setSaving(true)
     try {
-      const response = await fetch(
-        selected.id ? `${API_BASE}/api/quick-replies/${selected.id}` : `${API_BASE}/api/quick-replies`,
+      const response = await apiFetch(
+        selected.id ? `/api/quick-replies/${selected.id}` : `/api/quick-replies`,
         {
           method: selected.id ? "PUT" : "POST",
           headers: { "Content-Type": "application/json" },
@@ -87,7 +86,7 @@ export default function QuickRepliesPanel() {
     if (!reply.id) return
     setDeletingId(reply.id)
     try {
-      const response = await fetch(`${API_BASE}/api/quick-replies/${reply.id}`, { method: "DELETE" })
+      const response = await apiFetch(`/api/quick-replies/${reply.id}`, { method: "DELETE" })
       if (!response.ok) throw new Error(await response.text())
       toast.success("Respuesta eliminada")
       setReplyToDelete(null)

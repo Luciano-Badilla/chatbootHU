@@ -49,6 +49,7 @@ import { toast } from "sonner"
 import { cn } from "shadcn/lib/utils"
 import { AppShell, AppShellBackButton } from "../Components/AppShell"
 import { HolidayCalendarDialog, type Holiday } from "../Components/HolidayCalendarDialog"
+import { getErrorMessage } from "../lib/api"
 
 interface SettingsPanelProps {
   settings?: {
@@ -157,10 +158,6 @@ const TIME_OPTIONS = Array.from({ length: 96 }, (_, index) => {
   const minutes = String((index % 4) * 15).padStart(2, "0")
   return `${hours}:${minutes}`
 })
-function getErrorMessage(payload: any, fallback: string): string {
-  const firstError = payload?.errors ? Object.values(payload.errors).flat()[0] : null
-  return String(firstError ?? payload?.message ?? fallback)
-}
 async function fetchHolidays(year: number): Promise<Holiday[]> {
   const res = await fetch(`${API_BASE}/api/settings/holidays?year=${year}`, { headers: { Accept: "application/json" } })
   if (!res.ok) throw new Error("No se pudieron cargar los feriados.")

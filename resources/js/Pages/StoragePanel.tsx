@@ -35,8 +35,9 @@ import { cn } from "shadcn/lib/utils"
 import type { DateRange } from "react-day-picker"
 
 import { DateRangePicker, dateFromIso, formatNumericDay, isoFromDate } from "../Components/DateRangePicker"
+import { API_BASE, csrfToken } from "../lib/api"
+import { formatBytes, formatDateTime } from "../lib/format"
 
-const API_BASE = import.meta.env.VITE_APP_URL || ""
 const PER_PAGE = 25
 const TRASH_BATCH = 500
 
@@ -154,7 +155,7 @@ async function requestJson<T>(url: string, init: { method?: string; body?: unkno
   const headers: Record<string, string> = { Accept: "application/json" }
   if (init.body !== undefined) headers["Content-Type"] = "application/json"
 
-  const csrf = document.querySelector('meta[name="csrf-token"]')?.getAttribute("content")
+  const csrf = csrfToken()
   if (csrf) headers["X-CSRF-TOKEN"] = csrf
 
   const res = await fetch(url, {
@@ -170,27 +171,6 @@ async function requestJson<T>(url: string, init: { method?: string; body?: unkno
   }
 
   return payload as T
-}
-
-function formatBytes(bytes: number | null | undefined) {
-  if (bytes === null || bytes === undefined) return "—"
-  if (bytes < 1024) return `${bytes} B`
-
-  const units = ["KB", "MB", "GB", "TB"]
-  let value = bytes / 1024
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit += 1
-  }
-
-  return `${value.toLocaleString("es-AR", { maximumFractionDigits: value >= 100 ? 0 : 1 })} ${units[unit]}`
-}
-
-function formatDate(iso: string | null | undefined) {
-  if (!iso) return "—"
-  const date = new Date(iso)
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })
 }
 
 // Fecha local en formato Y-m-d, la que espera el servidor.
@@ -786,7 +766,7 @@ export default function StoragePanel() {
           <div className="shrink-0 text-right">
             <p className="text-[11px] uppercase tracking-wide text-slate-500">Último mensaje</p>
             <p className="text-xs font-medium text-slate-700">
-              {row.last_message_at ? formatDate(row.last_message_at) : "Sin mensajes"}
+              {row.last_message_at ? formatDateTime(row.last_message_at) : "Sin mensajes"}
             </p>
           </div>
         </div>
@@ -865,10 +845,10 @@ export default function StoragePanel() {
                 {file.name}
               </p>
               <p className="text-xs text-slate-500">
-                {file.category_label} · {formatBytes(file.size_bytes)} · {formatDate(file.modified_at)}
+                {file.category_label} · {formatBytes(file.size_bytes)} · {formatDateTime(file.modified_at)}
               </p>
               <div className="mt-1 flex flex-wrap gap-1.5">
-                {file.trashed ? <Badge variant="outline">Papelera desde {formatDate(file.deleted_at)}</Badge> : null}
+                {file.trashed ? <Badge variant="outline">Papelera desde {formatDateTime(file.deleted_at)}</Badge> : null}
               </div>
               {file.blocked_reason ? <p className="mt-1 text-xs text-amber-700">{file.blocked_reason}</p> : null}
             </div>
@@ -979,7 +959,7 @@ export default function StoragePanel() {
                   {file.path}
                 </p>
                 <p className="text-xs text-slate-500">
-                  {file.category_label} · {formatDate(file.modified_at)}
+                  {file.category_label} · {formatDateTime(file.modified_at)}
                 </p>
               </div>
               <div className="flex shrink-0 flex-wrap justify-end gap-1.5">

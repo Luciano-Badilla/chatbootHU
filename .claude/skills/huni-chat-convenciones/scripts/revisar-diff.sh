@@ -64,7 +64,7 @@ echo
 
 # ------------------------------------------------------------- 1. archivos ajenos
 echo "1) Archivos ajenos"
-ROOT_OK=" README.md CLAUDE.md composer.json composer.lock package.json package-lock.json vite.config.js tailwind.config.js postcss.config.js tsconfig.json jsconfig.json components.json phpunit.xml .gitignore .env.example artisan mosquitto.conf "
+ROOT_OK=" README.md CLAUDE.md composer.json composer.lock package.json package-lock.json vite.config.js vitest.config.ts tailwind.config.js postcss.config.js tsconfig.json jsconfig.json components.json phpunit.xml .gitignore .env.example artisan mosquitto.conf "
 DIR_OK=" app bootstrap config database deploy docs lang public resources routes shadcn storage tests .claude "
 BAD=0
 while IFS= read -r f; do
