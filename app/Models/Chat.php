@@ -10,6 +10,17 @@ class Chat extends Model
 {
     use HasFactory;
 
+    public const STATUS_OPEN = 'open';
+    public const STATUS_CLOSED = 'closed';
+
+    public const ATTENTION_PENDING_ASSIGNMENT = 'pending_assignment';
+    public const ATTENTION_ARCHIVED = 'archived';
+
+    public const CLOSED_BY_SYSTEM = 'system';
+
+    /** Clave de bot_state: marca que ya se avisó al paciente que no hay operadores disponibles. */
+    public const STATE_NO_OPERATORS_NOTICE = 'aviso_sin_operadores';
+
     protected $fillable = [
         'contact_id',
         'channel',
@@ -49,7 +60,16 @@ class Chat extends Model
     {
         // La reprogramación termina al cerrar o archivar el chat, venga de donde venga el cierre.
         static::saving(function (Chat $chat) {
-            if ($chat->status !== 'closed') {
+            // El aviso de "sin operadores" vale por cada espera: al salir de la cola se olvida.
+            $state = $chat->bot_state;
+            if ($chat->attention_status !== self::ATTENTION_PENDING_ASSIGNMENT
+                && is_array($state)
+                && array_key_exists(self::STATE_NO_OPERATORS_NOTICE, $state)) {
+                unset($state[self::STATE_NO_OPERATORS_NOTICE]);
+                $chat->bot_state = $state;
+            }
+
+            if ($chat->status !== self::STATUS_CLOSED) {
                 return;
             }
 

@@ -11,6 +11,16 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31",
+    date: "31/12/2026",
+    title: "Chats sin operador disponible",
+    items: [
+      "Si un paciente espera y no hay operadores disponibles, recibe un aviso de que su consulta quedó registrada y será respondida apenas alguien pueda atenderlo.",
+      "Esos chats siguen abiertos para que los tome el primer operador que se conecte.",
+      "Si el último mensaje fue del operador y el paciente no respondió, el chat se archiva solo por inactividad en lugar de quedar sin asignar.",
+    ],
+  },
+  {
     id: "2026-12-22",
     date: "22/12/2026",
     title: "Chats que el bot no pudo responder",

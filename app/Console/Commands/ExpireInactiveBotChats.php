@@ -37,10 +37,26 @@ class ExpireInactiveBotChats extends Command
             ->where('status', 'open')
             ->where('attention_status', 'assigned')
             ->whereNotNull('operator_id');
+        // Chats esperando operador: se archivan si el último mensaje fue del operador y se
+        // avisa al paciente cuando el último fue suyo y no hay operadores disponibles.
+        $unassignedChats = Chat::query()
+            ->with('contact')
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_PENDING_ASSIGNMENT)
+            ->whereNull('operator_id');
 
         if ($this->option('dry-run')) {
             $count = (clone $botChats)->count() + (clone $operatorChats)->count();
             $this->info("Dry run: {$count} chats candidatos con timeout >= {$timeoutMinutes} minutos.");
+
+            $actions = ['archive' => 0, 'notice' => 0];
+            (clone $unassignedChats)->orderBy('id')->each(function (Chat $chat) use ($botInactivityService, &$actions) {
+                $action = $botInactivityService->unassignedChatAction($chat);
+                if ($action !== null) {
+                    $actions[$action]++;
+                }
+            });
+            $this->info("Dry run (sin asignar): {$actions['archive']} para archivar, {$actions['notice']} para avisar al paciente.");
             return self::SUCCESS;
         }
 
@@ -49,6 +65,7 @@ class ExpireInactiveBotChats extends Command
         foreach ([
             [$botChats, 'processExpiredChat'],
             [$operatorChats, 'processExpiredOperatorChat'],
+            [$unassignedChats, 'processUnassignedChat'],
         ] as [$query, $processor]) {
             $query->orderBy('id')->chunkById(100, function ($chats) use ($botInactivityService, &$processed, $processor) {
                 foreach ($chats as $chat) {

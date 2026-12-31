@@ -15,6 +15,15 @@ use PhpMqtt\Client\MqttClient;
 
 class BotInactivityService
 {
+    private const SETTING_NOTICE_MINUTES = 'bot.no_operators_notice_minutes';
+    private const SETTING_NOTICE_MESSAGE = 'bot.no_operators_message';
+
+    private const DEFAULT_NOTICE_MINUTES = '5';
+    private const DEFAULT_NOTICE_MESSAGE = 'Por el momento no hay operadores disponibles. Tu consulta quedó registrada y te van a responder apenas alguien pueda atenderte.';
+
+    /** Pasado este tiempo desde su último mensaje, el paciente probablemente ya se fue: no se le avisa. */
+    private const NOTICE_MAX_WAIT_MINUTES = 120;
+
     private ?array $runtimeSettingsCache = null;
 
     public function __construct(
@@ -409,6 +418,186 @@ class BotInactivityService
         return false;
     }
 
+    /** Minutos que espera un paciente sin operadores disponibles antes de recibir el aviso. */
+    public function noOperatorsNoticeMinutes(): int
+    {
+        return max(1, min(1440, (int) $this->runtimeSetting(self::SETTING_NOTICE_MINUTES, self::DEFAULT_NOTICE_MINUTES)));
+    }
+
+    public function noOperatorsMessage(): string
+    {
+        return (string) $this->runtimeSetting(self::SETTING_NOTICE_MESSAGE, self::DEFAULT_NOTICE_MESSAGE);
+    }
+
+    /**
+     * Qué corresponde hacer con un chat que está esperando operador, sin modificar nada:
+     * - 'archive': el último mensaje fue del operador y el paciente no respondió dentro del
+     *   tiempo de inactividad.
+     * - 'notice': el último mensaje fue del paciente, no hay operadores disponibles y todavía
+     *   no se le avisó. Esos chats quedan abiertos para que los tome el primer operador que vuelva.
+     * - null: no hay nada que hacer.
+     */
+    public function unassignedChatAction(Chat $chat): ?string
+    {
+        if ($chat->status !== Chat::STATUS_OPEN
+            || $chat->attention_status !== Chat::ATTENTION_PENDING_ASSIGNMENT
+            || $chat->operator_id !== null) {
+            return null;
+        }
+
+        $last = Message::query()
+            ->where('chat_id', $chat->id)
+            ->whereIn('sender_subtype', [Message::SUBTYPE_CONTACT, Message::SUBTYPE_OPERATOR])
+            ->orderByDesc('id')
+            ->first(['sender_subtype', 'created_at']);
+
+        if (! $last || ! $last->created_at) {
+            return null;
+        }
+
+        if ($last->sender_subtype === Message::SUBTYPE_OPERATOR) {
+            return $last->created_at->lte(now()->subMinutes($this->inactivityTimeoutMinutes())) ? 'archive' : null;
+        }
+
+        $state = $this->getState($chat);
+        $waitingMinutes = $last->created_at->diffInMinutes(now());
+
+        // No se avisa a sesiones viejas: el paciente probablemente ya se fue.
+        if (isset($state[Chat::STATE_NO_OPERATORS_NOTICE])
+            || $waitingMinutes < $this->noOperatorsNoticeMinutes()
+            || $waitingMinutes > self::NOTICE_MAX_WAIT_MINUTES) {
+            return null;
+        }
+
+        return app(WebchatAvailabilityService::class)->hasAvailableOperators() ? null : 'notice';
+    }
+
+    /** Aplica la acción de unassignedChatAction(). Devuelve true si hizo algo. */
+    public function processUnassignedChat(Chat $chat): bool
+    {
+        $chat->refresh();
+
+        return match ($this->unassignedChatAction($chat)) {
+            'archive' => $this->archiveUnassignedChat($chat),
+            'notice' => $this->sendNoOperatorsNotice($chat),
+            default => false,
+        };
+    }
+
+    private function sendNoOperatorsNotice(Chat $chat): bool
+    {
+        $message = trim($this->noOperatorsMessage());
+        if ($message === '') {
+            return false;
+        }
+
+        $sent = $this->sendSystemText($chat, $message, 'No se pudo enviar el aviso de falta de operadores.');
+        if ($sent === null) {
+            return false;
+        }
+
+        $chat->refresh();
+        $state = $this->getState($chat);
+        $state[Chat::STATE_NO_OPERATORS_NOTICE] = now()->toIso8601String();
+        $chat->bot_state = $state;
+        $chat->save();
+
+        $this->auditService->recordChatAction(
+            'unassigned_notice_sent',
+            'Aviso al paciente que no hay operadores disponibles',
+            $chat,
+            null,
+            ['meta' => ['message_id' => $sent->id]],
+        );
+
+        return true;
+    }
+
+    /**
+     * Envía un texto del sistema al paciente por el canal del chat (Webchat o WhatsApp).
+     * Devuelve el mensaje enviado, o null si no se pudo enviar (se deja registrado en el log).
+     */
+    private function sendSystemText(Chat $chat, string $body, string $failureLog): ?Message
+    {
+        $chat->loadMissing('contact');
+
+        try {
+            if ($chat->channel === 'webchat') {
+                return app(\App\Http\Controllers\WhatsAppController::class)->sendWebchatSystemMessage($chat, $body);
+            }
+
+            return $this->sendWhatsAppText($chat, $body, 'user', 'bot', 'text');
+        } catch (\Throwable $e) {
+            Log::warning($failureLog, [
+                'chat_id' => $chat->id,
+                'channel' => $chat->channel,
+                'error' => $e->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
+    private function archiveUnassignedChat(Chat $chat): bool
+    {
+        $flow = $this->getDefaultFlow($chat->channel ?? 'whatsapp');
+        if (! $flow?->start_node_id) {
+            $flow = null;
+        }
+
+        $claimed = Chat::query()
+            ->whereKey($chat->id)
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_PENDING_ASSIGNMENT)
+            ->whereNull('operator_id')
+            ->update(['updated_at' => now()]);
+
+        if ($claimed !== 1) {
+            return false;
+        }
+
+        $chat->refresh();
+        if ($flow) {
+            $this->resetChatToStartFromFlow($chat, $flow, 'unassigned_inactivity_timeout');
+        } else {
+            $chat->bot_enabled = false;
+        }
+        $chat->last_operator_message_at = null;
+        $chat->operator_id = null;
+        $chat->assigned_at = null;
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
+        $chat->closed_at = now();
+        $chat->closed_by = Chat::CLOSED_BY_SYSTEM;
+        $chat->closed_by_user_id = null;
+        $chat->save();
+
+        $message = trim($this->inactivityTimeoutMessage());
+        $sentMessage = $message !== ''
+            ? $this->sendSystemText($chat, $message, 'No se pudo enviar el mensaje de inactividad al archivar un chat sin asignar.')
+            : null;
+
+        $this->auditService->recordChatAction(
+            'unassigned_inactivity_archived',
+            'Archivo el chat sin asignar por falta de respuesta del paciente',
+            $chat,
+            null,
+            [
+                'before' => ['status' => Chat::STATUS_OPEN, 'attention_status' => Chat::ATTENTION_PENDING_ASSIGNMENT],
+                'after' => ['status' => Chat::STATUS_CLOSED, 'attention_status' => Chat::ATTENTION_ARCHIVED],
+                'meta' => [
+                    'reason' => 'unassigned_inactivity_timeout',
+                    'closed_by' => Chat::CLOSED_BY_SYSTEM,
+                    'timeout_message_id' => $sentMessage?->id,
+                    'timeout_minutes' => $this->inactivityTimeoutMinutes(),
+                ],
+            ],
+        );
+        $this->publishArchivedChatStatus($chat);
+
+        return true;
+    }
+
     public function resetChatToStartFromFlow(Chat $chat, BotFlow $flow, ?string $reason = null): void
     {
         if (!$flow->start_node_id) {
@@ -532,6 +721,8 @@ class BotInactivityService
                             'integrations.whatsapp.webhook_verify_token',
                             'bot.inactivity_timeout_minutes',
                             'bot.inactivity_timeout_message',
+                            self::SETTING_NOTICE_MINUTES,
+                            self::SETTING_NOTICE_MESSAGE,
                         ])
                         ->pluck('value', 'key')
                         ->toArray();

@@ -9,6 +9,9 @@ class Message extends Model
 {
     use HasFactory;
 
+    public const SUBTYPE_CONTACT = 'contact';
+    public const SUBTYPE_OPERATOR = 'operator';
+
     protected static function booted(): void
     {
         static::created(function (Message $message): void {
