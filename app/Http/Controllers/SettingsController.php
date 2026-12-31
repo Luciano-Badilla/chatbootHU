@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AuditService;
+use App\Services\BotInactivityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -51,6 +52,8 @@ class SettingsController extends Controller
                 'integrations.autogestion.timeout',
                 'bot.inactivity_timeout_minutes',
                 'bot.inactivity_timeout_message',
+                BotInactivityService::SETTING_NOTICE_MINUTES,
+                BotInactivityService::SETTING_NOTICE_MESSAGE,
                 'operators.max_assigned_chats',
                 'webchat.enabled', 'webchat.availability_mode', 'webchat.schedule_start', 'webchat.schedule_end', 'webchat.bot_available_outside_schedule', 'webchat.offline_message',
                 'webchat.title', 'webchat.subtitle',
@@ -153,6 +156,10 @@ class SettingsController extends Controller
                     'inactivity_timeout_minutes' => $settings['bot.inactivity_timeout_minutes'] ?? '1440',
                     'inactivity_timeout_message' => $settings['bot.inactivity_timeout_message']
                         ?? 'La conversacion se cerro por inactividad. Si queres continuar, escribinos nuevamente y retomamos desde el inicio.',
+                    'no_operators_notice_minutes' => $settings[BotInactivityService::SETTING_NOTICE_MINUTES]
+                        ?? BotInactivityService::DEFAULT_NOTICE_MINUTES,
+                    'no_operators_message' => $settings[BotInactivityService::SETTING_NOTICE_MESSAGE]
+                        ?? BotInactivityService::DEFAULT_NOTICE_MESSAGE,
                 ],
                 'operators' => [
                     'max_assigned_chats' => $settings['operators.max_assigned_chats'] ?? '5',
@@ -642,6 +649,8 @@ class SettingsController extends Controller
         $data = $request->validate([
             'inactivity_timeout_minutes' => ['required', 'integer', 'min:1', 'max:10080'],
             'inactivity_timeout_message' => ['required', 'string', 'max:2000'],
+            'no_operators_notice_minutes' => ['required', 'integer', 'min:1', 'max:' . BotInactivityService::NOTICE_MAX_WAIT_MINUTES],
+            'no_operators_message' => ['required', 'string', 'max:2000'],
             'max_assigned_chats' => ['required', 'integer', 'min:1', 'max:100'],
         ]);
 
@@ -650,6 +659,14 @@ class SettingsController extends Controller
             'inactivity_timeout_message' => $this->settingValue(
                 'bot.inactivity_timeout_message',
                 'La conversacion se cerro por inactividad. Si queres continuar, escribinos nuevamente y retomamos desde el inicio.'
+            ),
+            'no_operators_notice_minutes' => $this->settingValue(
+                BotInactivityService::SETTING_NOTICE_MINUTES,
+                BotInactivityService::DEFAULT_NOTICE_MINUTES
+            ),
+            'no_operators_message' => $this->settingValue(
+                BotInactivityService::SETTING_NOTICE_MESSAGE,
+                BotInactivityService::DEFAULT_NOTICE_MESSAGE
             ),
             'max_assigned_chats' => $this->settingValue('operators.max_assigned_chats', '5'),
         ];
@@ -666,6 +683,16 @@ class SettingsController extends Controller
             );
 
             SystemSetting::updateOrCreate(
+                ['key' => BotInactivityService::SETTING_NOTICE_MINUTES],
+                ['value' => (string) $data['no_operators_notice_minutes']],
+            );
+
+            SystemSetting::updateOrCreate(
+                ['key' => BotInactivityService::SETTING_NOTICE_MESSAGE],
+                ['value' => trim($data['no_operators_message'])],
+            );
+
+            SystemSetting::updateOrCreate(
                 ['key' => 'operators.max_assigned_chats'],
                 ['value' => (string) $data['max_assigned_chats']],
             );
@@ -674,6 +701,8 @@ class SettingsController extends Controller
         $after = [
             'inactivity_timeout_minutes' => (string) $data['inactivity_timeout_minutes'],
             'inactivity_timeout_message' => trim($data['inactivity_timeout_message']),
+            'no_operators_notice_minutes' => (string) $data['no_operators_notice_minutes'],
+            'no_operators_message' => trim($data['no_operators_message']),
             'max_assigned_chats' => (string) $data['max_assigned_chats'],
         ];
 
@@ -685,6 +714,8 @@ class SettingsController extends Controller
                 'bot' => [
                     'inactivity_timeout_minutes' => (string) $data['inactivity_timeout_minutes'],
                     'inactivity_timeout_message' => trim($data['inactivity_timeout_message']),
+                    'no_operators_notice_minutes' => (string) $data['no_operators_notice_minutes'],
+                    'no_operators_message' => trim($data['no_operators_message']),
                 ],
                 'operators' => [
                     'max_assigned_chats' => (string) $data['max_assigned_chats'],

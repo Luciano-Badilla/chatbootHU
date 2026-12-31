@@ -22,7 +22,7 @@ Leyenda: ✅ corregido · ⏳ pendiente
 | 1 | Reiniciar workers y scheduler | Muy bajo | ✅ 31/12/2026 |
 | 2 | Prerrequisito de pruebas (`phpunit.xml` y guardia en `tests/`) | Muy bajo | ✅ 31/12/2026 |
 | 3 | Candado del punto 4 (prueba que falla si vuelve un `env()` en `app/`) | Muy bajo | ✅ 31/12/2026 |
-| 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ⏳ |
+| 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ✅ 31/12/2026 |
 | 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ⏳ |
 | 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ⏳ |
 | 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ⏳ |
@@ -48,3 +48,5 @@ Leyenda: ✅ corregido · ⏳ pendiente
 - **Limitación detectada:** 4 migraciones usan `ALTER TABLE ... MODIFY` (solo MySQL) y no corren en sqlite. Para probar con el esquema completo hay que crear una base MySQL `chatboot_test`. Decisión pendiente.
 
 **3. Candado del punto 4.** `tests/Unit/NoEnvOutsideConfigTest.php` recorre `app/`, `routes/`, `bootstrap/`, `database/` y `resources/views/` con el analizador de PHP (ignora comentarios, textos y métodos llamados `env`). No arranca la aplicación ni usa la base. El detector se verificó sin PHPUnit con 9 casos de prueba: encuentra 19 llamadas en un commit viejo del controlador y 0 en el código actual.
+
+**4. Campos del aviso de falta de operadores.** `SettingsController` lee, valida (1 a 120 minutos; texto hasta 2000 caracteres) y guarda `bot.no_operators_notice_minutes` y `bot.no_operators_message`; `SettingsPanel` tiene un grupo nuevo "Aviso por falta de operadores". Los valores por defecto y los nombres de clave viven una sola vez, como constantes públicas de `BotInactivityService`. Auditoría (`AuditService`, `AuditPanel`) con nombres legibles, changelog y `npm run build` hechos. Mientras nadie edite los campos, el comportamiento no cambia (5 minutos y el texto actual).

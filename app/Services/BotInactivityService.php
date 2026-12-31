@@ -15,14 +15,14 @@ use PhpMqtt\Client\MqttClient;
 
 class BotInactivityService
 {
-    private const SETTING_NOTICE_MINUTES = 'bot.no_operators_notice_minutes';
-    private const SETTING_NOTICE_MESSAGE = 'bot.no_operators_message';
+    public const SETTING_NOTICE_MINUTES = 'bot.no_operators_notice_minutes';
+    public const SETTING_NOTICE_MESSAGE = 'bot.no_operators_message';
 
-    private const DEFAULT_NOTICE_MINUTES = '5';
-    private const DEFAULT_NOTICE_MESSAGE = 'Por el momento no hay operadores disponibles. Tu consulta quedó registrada y te van a responder apenas alguien pueda atenderte.';
+    public const DEFAULT_NOTICE_MINUTES = '5';
+    public const DEFAULT_NOTICE_MESSAGE = 'Por el momento no hay operadores disponibles. Tu consulta quedó registrada y te van a responder apenas alguien pueda atenderte.';
 
     /** Pasado este tiempo desde su último mensaje, el paciente probablemente ya se fue: no se le avisa. */
-    private const NOTICE_MAX_WAIT_MINUTES = 120;
+    public const NOTICE_MAX_WAIT_MINUTES = 120;
 
     private ?array $runtimeSettingsCache = null;
 

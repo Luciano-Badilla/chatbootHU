@@ -111,6 +111,8 @@ const AUDIT_FIELD_LABELS: Record<string, string> = {
   default_flow_name: "Nombre del flujo por defecto",
   inactivity_timeout_minutes: "Tiempo de inactividad",
   inactivity_timeout_message: "Mensaje de inactividad",
+  no_operators_notice_minutes: "Minutos de espera para avisar falta de operadores",
+  no_operators_message: "Aviso por falta de operadores",
   role: "Rol",
   flow_id: "ID del flujo",
   flow_name: "Flujo",

@@ -11,6 +11,15 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: "2026-12-31-aviso-config",
+    date: "31/12/2026",
+    title: "Aviso por falta de operadores configurable",
+    items: [
+      "En Configuración, dentro de Bot, ahora se puede cambiar el mensaje que recibe el paciente cuando no hay operadores disponibles.",
+      "También se puede elegir cuántos minutos espera el paciente antes de recibir ese aviso.",
+    ],
+  },
+  {
     id: "2026-12-31",
     date: "31/12/2026",
     title: "Chats sin operador disponible",

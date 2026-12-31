@@ -91,6 +91,8 @@ interface SettingsPanelProps {
     bot?: {
       inactivity_timeout_minutes?: string
       inactivity_timeout_message?: string
+      no_operators_notice_minutes?: string
+      no_operators_message?: string
     }
     operators?: {
       max_assigned_chats?: string
@@ -229,6 +231,9 @@ export default function SettingsPanel({
   const initialInactivityTimeoutMessage =
     settings?.bot?.inactivity_timeout_message ??
     "La conversacion se cerro por inactividad. Si queres continuar, escribinos nuevamente y retomamos desde el inicio."
+  // El servidor siempre envía estos valores (con su predeterminado); el vacío es solo un resguardo.
+  const initialNoOperatorsNoticeMinutes = settings?.bot?.no_operators_notice_minutes ?? ""
+  const initialNoOperatorsMessage = settings?.bot?.no_operators_message ?? ""
   const initialMaxAssignedChats = settings?.operators?.max_assigned_chats ?? "5"
   const initialWebchat = useMemo<WebchatSettings>(() => {
     const current = settings?.webchat
@@ -305,6 +310,10 @@ export default function SettingsPanel({
   const [inactivityTimeoutMessage, setInactivityTimeoutMessage] = useState(initialInactivityTimeoutMessage)
   const [savedInactivityTimeoutMinutes, setSavedInactivityTimeoutMinutes] = useState(initialInactivityTimeoutMinutes)
   const [savedInactivityTimeoutMessage, setSavedInactivityTimeoutMessage] = useState(initialInactivityTimeoutMessage)
+  const [noOperatorsNoticeMinutes, setNoOperatorsNoticeMinutes] = useState(initialNoOperatorsNoticeMinutes)
+  const [noOperatorsMessage, setNoOperatorsMessage] = useState(initialNoOperatorsMessage)
+  const [savedNoOperatorsNoticeMinutes, setSavedNoOperatorsNoticeMinutes] = useState(initialNoOperatorsNoticeMinutes)
+  const [savedNoOperatorsMessage, setSavedNoOperatorsMessage] = useState(initialNoOperatorsMessage)
   const [maxAssignedChats, setMaxAssignedChats] = useState(initialMaxAssignedChats)
   const [savedMaxAssignedChats, setSavedMaxAssignedChats] = useState(initialMaxAssignedChats)
   const [webchat, setWebchat] = useState<WebchatSettings>(initialWebchat)
@@ -418,6 +427,10 @@ export default function SettingsPanel({
     setInactivityTimeoutMessage(initialInactivityTimeoutMessage)
     setSavedInactivityTimeoutMinutes(initialInactivityTimeoutMinutes)
     setSavedInactivityTimeoutMessage(initialInactivityTimeoutMessage)
+    setNoOperatorsNoticeMinutes(initialNoOperatorsNoticeMinutes)
+    setNoOperatorsMessage(initialNoOperatorsMessage)
+    setSavedNoOperatorsNoticeMinutes(initialNoOperatorsNoticeMinutes)
+    setSavedNoOperatorsMessage(initialNoOperatorsMessage)
     setMaxAssignedChats(initialMaxAssignedChats)
     setSavedMaxAssignedChats(initialMaxAssignedChats)
     setWebchat(initialWebchat)
@@ -441,6 +454,8 @@ export default function SettingsPanel({
     initialWhatsAppFlowId,
     initialInactivityTimeoutMinutes,
     initialInactivityTimeoutMessage,
+    initialNoOperatorsNoticeMinutes,
+    initialNoOperatorsMessage,
     initialMaxAssignedChats,
     initialWebchat,
     users,
@@ -505,6 +520,8 @@ export default function SettingsPanel({
     return (
       inactivityTimeoutMinutes !== savedInactivityTimeoutMinutes ||
       inactivityTimeoutMessage !== savedInactivityTimeoutMessage ||
+      noOperatorsNoticeMinutes !== savedNoOperatorsNoticeMinutes ||
+      noOperatorsMessage !== savedNoOperatorsMessage ||
       maxAssignedChats !== savedMaxAssignedChats
     )
   }, [
@@ -512,6 +529,10 @@ export default function SettingsPanel({
     inactivityTimeoutMessage,
     savedInactivityTimeoutMinutes,
     savedInactivityTimeoutMessage,
+    noOperatorsNoticeMinutes,
+    noOperatorsMessage,
+    savedNoOperatorsNoticeMinutes,
+    savedNoOperatorsMessage,
     maxAssignedChats,
     savedMaxAssignedChats,
   ])
@@ -649,6 +670,8 @@ export default function SettingsPanel({
         body: JSON.stringify({
           inactivity_timeout_minutes: Number(inactivityTimeoutMinutes || 1440),
           inactivity_timeout_message: inactivityTimeoutMessage,
+          no_operators_notice_minutes: Number(noOperatorsNoticeMinutes),
+          no_operators_message: noOperatorsMessage,
           max_assigned_chats: Number(maxAssignedChats),
         }),
       })
@@ -664,6 +687,8 @@ export default function SettingsPanel({
 
       setSavedInactivityTimeoutMinutes(inactivityTimeoutMinutes)
       setSavedInactivityTimeoutMessage(inactivityTimeoutMessage)
+      setSavedNoOperatorsNoticeMinutes(noOperatorsNoticeMinutes)
+      setSavedNoOperatorsMessage(noOperatorsMessage)
       setSavedMaxAssignedChats(maxAssignedChats)
       setBotSaved(true)
       toast.success("Configuracion del bot guardada", {
@@ -1908,6 +1933,40 @@ export default function SettingsPanel({
                 </p>
               </div>
             </div>
+            </SettingsGroup>
+
+            <SettingsGroup
+              title="Aviso por falta de operadores"
+              description="Qué se le dice al paciente que espera cuando no hay ningún operador disponible."
+            >
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-[#013765]">Minutos de espera antes de avisar</label>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={120}
+                    value={noOperatorsNoticeMinutes}
+                    onChange={(e) => setNoOperatorsNoticeMinutes(e.target.value)}
+                  />
+                  <p className="text-xs text-[#013765]/60">
+                    Si el paciente espera este tiempo y no hay operadores disponibles, recibe el aviso una sola vez (hasta 120 minutos).
+                  </p>
+                </div>
+
+                <div className="space-y-1.5 md:col-span-2">
+                  <label className="text-sm font-medium text-[#013765]">Mensaje de aviso</label>
+                  <Textarea
+                    className="w-1/2"
+                    rows={4}
+                    value={noOperatorsMessage}
+                    onChange={(e) => setNoOperatorsMessage(e.target.value)}
+                  />
+                  <p className="text-xs text-[#013765]/60">
+                    Este texto se envía al paciente por el mismo canal en el que escribió.
+                  </p>
+                </div>
+              </div>
             </SettingsGroup>
 
             <SettingsGroup
