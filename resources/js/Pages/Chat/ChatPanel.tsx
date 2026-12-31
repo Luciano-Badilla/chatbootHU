@@ -8,7 +8,7 @@ import mqtt from "mqtt"
 import { mqttWebSocketUrl } from "../../lib/mqtt"
 import { apiFetch, apiUrl } from "../../lib/api"
 import { usePage } from "@inertiajs/react"
-import { AlertTriangle, Eye, X } from "lucide-react"
+import { AlertTriangle, Eye } from "lucide-react"
 import { toast } from "sonner"
 import StartupCurtain from "../../Components/StartupCurtain"
 import type { ChatSidebarCounts, ChatSidebarFilters } from "./ChatSidebar"
@@ -151,11 +151,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     chatId: string
     operatorId?: number | null
     operatorName?: string | null
-  } | null>(null)
-  const [finishAttentionPrompt, setFinishAttentionPrompt] = useState<{
-    chatId: string
-    chatName?: string | null
-    nextChatId: string
   } | null>(null)
   const [finishingAttention, setFinishingAttention] = useState(false)
   const [takingChat, setTakingChat] = useState(false)
@@ -350,58 +345,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     if (currentChatId === normalizedNextChatId) return
 
     setSelectedChatId(normalizedNextChatId)
-  }
-
-  const continueAfterFinishPrompt = (nextChatId: string) => {
-    setFinishAttentionPrompt(null)
-    setSelectedChatId(nextChatId)
-  }
-
-  const leaveChatWithoutFinishing = async () => {
-    if (!finishAttentionPrompt) return
-    const { nextChatId } = finishAttentionPrompt
-    setFinishingAttention(true)
-    try {
-      continueAfterFinishPrompt(nextChatId)
-    } finally {
-      setFinishingAttention(false)
-    }
-  }
-
-  const finishAttentionAndReactivateBot = async () => {
-    if (!finishAttentionPrompt) return
-    const { chatId, nextChatId } = finishAttentionPrompt
-    setFinishingAttention(true)
-
-    try {
-      const res = await apiFetch(`/api/chats/${chatId}/finish-operator-attention`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      })
-
-      if (!res.ok) {
-        console.error("Error finalizando atencion del operador:", await res.text())
-        return
-      }
-
-      setChats((prevChats) =>
-        prevChats.map((chat) =>
-          String(chat.id) === chatId
-            ? {
-              ...chat,
-              bot_enabled: true,
-              operator_id: null,
-              operator_name: null,
-            }
-            : chat,
-        ),
-      )
-      continueAfterFinishPrompt(nextChatId)
-    } catch (error) {
-      console.error("Error finalizando atencion del operador:", error)
-    } finally {
-      setFinishingAttention(false)
-    }
   }
 
   const finishSelectedAttention = async (): Promise<boolean> => {
@@ -938,61 +881,6 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
                 className="inline-flex items-center rounded-lg bg-[#013765] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#012e54]"
               >
                 Entendido
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {finishAttentionPrompt && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-start gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
-              <div className="mt-0.5 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                <AlertTriangle className="h-5 w-5" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <h3 className="text-base font-semibold text-slate-900">Finalizar atencion</h3>
-                <p className="mt-0.5 text-sm text-slate-600">El bot esta pausado en este chat.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setFinishAttentionPrompt(null)}
-                disabled={finishingAttention}
-                aria-label="Cerrar modal"
-                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 shadow-sm transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="space-y-3 px-5 py-4 text-sm text-slate-700">
-              <p>
-                Terminaste de atender a{" "}
-                <span className="font-semibold text-slate-900">
-                  {finishAttentionPrompt.chatName ?? "este paciente"}
-                </span>
-                ?
-              </p>
-              <p className="rounded-xl border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-[#013765]">
-                Si confirmas, el flujo del bot vuelve al inicio y queda activo para la proxima respuesta del paciente.
-              </p>
-            </div>
-            <div className="flex flex-wrap justify-end gap-2 border-t border-slate-200 px-5 py-4">
-              <button
-                type="button"
-                disabled={finishingAttention}
-                onClick={leaveChatWithoutFinishing}
-                className="inline-flex items-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                No, dejar pausado
-              </button>
-              <button
-                type="button"
-                disabled={finishingAttention}
-                onClick={finishAttentionAndReactivateBot}
-                className="inline-flex items-center rounded-lg bg-[#013765] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[#012e54] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {finishingAttention ? "Finalizando..." : "Si, finalizar y activar bot"}
               </button>
             </div>
           </div>
