@@ -49,7 +49,7 @@ import {
   CardContent,
 } from "shadcn/components/ui/card"
 import { cn } from "shadcn/lib/utils"
-import { API_BASE } from "../lib/api"
+import { apiFetch, apiUrl } from "../lib/api"
 import { Badge } from "shadcn/components/ui/badge"
 
 type NodeType = "text" | "link_button" | "buttons" | "list" | "input" | "handoff" | "email" | "person_lookup" | "person_create" | "appointment_lookup" | "appointment_create" | "appointment_cancel" | "health_insurance_select" | "health_insurance_plan_select" | "specialty_search" | "doctor_select" | "availability_select" | "image" | "document" | "video" | "audio" | "contact" | "location"
@@ -2169,7 +2169,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     if (editNodeType !== "specialty_search" || specialtyCatalog.length > 0 || specialtyCatalogState === "loading") return
     let cancelled = false
     setSpecialtyCatalogState("loading")
-    fetch(`${API_BASE}/api/bot/specialties`)
+    apiFetch(`/api/bot/specialties`)
       .then(async (res) => {
         if (!res.ok) throw new Error(await res.text())
         const data = await res.json()
@@ -2190,7 +2190,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     const loadFlows = async () => {
       try {
         setLoadingFlows(true)
-        const res = await fetch(`${API_BASE}/api/bot/flows`)
+        const res = await apiFetch(`/api/bot/flows`)
         if (!res.ok) {
           console.error("Error al cargar flows", await res.text())
           return
@@ -2227,7 +2227,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     const loadNodes = async () => {
       try {
         setLoadingNodes(true)
-        const res = await fetch(`${API_BASE}/api/bot/flows/${selectedFlowId}/nodes`)
+        const res = await apiFetch(`/api/bot/flows/${selectedFlowId}/nodes`)
         if (!res.ok) {
           console.error("Error al cargar nodes", await res.text())
           return
@@ -2299,7 +2299,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     const loadTrash = async () => {
       try {
         setLoadingTrash(true)
-        const res = await fetch(`${API_BASE}/api/bot/trash`)
+        const res = await apiFetch(`/api/bot/trash`)
         if (!res.ok) {
           console.error("Error al cargar papelera", await res.text())
           return
@@ -2324,7 +2324,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     const loadAgendaContacts = async () => {
       try {
         setLoadingAgendaContacts(true)
-        const res = await fetch(`${API_BASE}/api/agenda/contacts`)
+        const res = await apiFetch(`/api/agenda/contacts`)
         if (!res.ok) {
           console.error("Error al cargar contactos de agenda", await res.text())
           return
@@ -2351,7 +2351,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
 
     setCreatingFlow(true)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/flows`, {
+      const res = await apiFetch(`/api/bot/flows`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name, channels: newFlowChannels }),
@@ -2389,7 +2389,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       let updatedFlow: BotFlow = selectedFlow
 
       if (nameChanged || channelsChanged) {
-        const res = await fetch(`${API_BASE}/api/bot/flows/${selectedFlow.id}`, {
+        const res = await apiFetch(`/api/bot/flows/${selectedFlow.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2409,7 +2409,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       }
 
       if (startNodeChanged) {
-        const startNodeRes = await fetch(`${API_BASE}/api/bot/flows/${selectedFlow.id}/start-node`, {
+        const startNodeRes = await apiFetch(`/api/bot/flows/${selectedFlow.id}/start-node`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ start_node_id: startNodeId }),
@@ -2440,7 +2440,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     if (isReadOnly) return
     setDeletingFlowId(flowId)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/flows/${flowId}`, {
+      const res = await apiFetch(`/api/bot/flows/${flowId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
       })
@@ -2483,7 +2483,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     if (isReadOnly) return
     setRestoringFlowId(flowId)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/flows/${flowId}/restore`, {
+      const res = await apiFetch(`/api/bot/flows/${flowId}/restore`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })
@@ -2735,7 +2735,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       })
       const createdNodes: BotNode[] = []
       for (const draft of drafts) {
-        const res = await fetch(`${API_BASE}/api/bot/flows/${selectedFlowId}/nodes`, {
+        const res = await apiFetch(`/api/bot/flows/${selectedFlowId}/nodes`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(draft),
@@ -2760,7 +2760,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       for (let index = 0; index < createdNodes.length - 1; index += 1) {
         const current = createdNodes[index]
         const next = createdNodes[index + 1]
-        const res = await fetch(`${API_BASE}/api/bot/nodes/${current.id}`, {
+        const res = await apiFetch(`/api/bot/nodes/${current.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2779,7 +2779,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
         (lastCreatedNode?.type === "specialty_search" || lastCreatedNode?.type === "health_insurance_select")
         && lastCreatedNode.settings?.empty_next_node_id
       ) {
-        const res = await fetch(`${API_BASE}/api/bot/nodes/${lastCreatedNode.id}`, {
+        const res = await apiFetch(`/api/bot/nodes/${lastCreatedNode.id}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -2794,7 +2794,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
         createdNodes[createdNodes.length - 1] = await res.json()
       }
 
-      const flowRes = await fetch(`${API_BASE}/api/bot/flows`)
+      const flowRes = await apiFetch(`/api/bot/flows`)
       const flowData = await flowRes.json()
       setFlows(flowData.flows ?? flowData)
       setNodes((prev) => [...prev, ...createdNodes])
@@ -2829,7 +2829,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     if (isReadOnly) return
     setDeletingNodeId(nodeId)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/nodes/${nodeId}`, {
+      const res = await apiFetch(`/api/bot/nodes/${nodeId}`, {
         method: "DELETE",
         headers: { "Content-Type": "application/json" },
       })
@@ -2869,7 +2869,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     if (isReadOnly) return
     setRestoringNodeId(nodeId)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/nodes/${nodeId}/restore`, {
+      const res = await apiFetch(`/api/bot/nodes/${nodeId}/restore`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })
@@ -2925,7 +2925,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
 
     setSavingNode(true)
     try {
-      const res = await fetch(`${API_BASE}/api/bot/nodes/${snapshot.id}`, {
+      const res = await apiFetch(`/api/bot/nodes/${snapshot.id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(snapshot),
@@ -3096,7 +3096,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
         lat: String(latitude),
         lon: String(longitude),
       })
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/location/reverse?${params.toString()}`)
+      const response = await apiFetch(`/api/location/reverse?${params.toString()}`)
       if (!response.ok) return null
       const payload = await response.json()
       const data = payload?.data ?? payload
@@ -3153,7 +3153,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
         limit: "6",
         q: query,
       })
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/location/search?${params.toString()}`)
+      const response = await apiFetch(`/api/location/search?${params.toString()}`)
       if (!response.ok) {
         const payload = await response.json().catch(() => null)
         toast.error(payload?.message || "No se pudo buscar la direccion")
@@ -3283,7 +3283,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
 
     return source.startsWith("http://") || source.startsWith("https://")
       ? source
-      : `${API_BASE}${source.startsWith("/") ? "" : "/"}${source}`
+      : apiUrl(source.startsWith("/") ? source : `/${source}`)
   }
 
   const getMediaDisplayName = (node: BotNode) => {
@@ -3778,7 +3778,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
     }
 
     try {
-      const res = await fetch(`${API_BASE}/api/bot/nodes/${nodeId}`, {
+      const res = await apiFetch(`/api/bot/nodes/${nodeId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -6654,7 +6654,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
           formData.append("file", file)
           formData.append("media_kind", t)
 
-          const res = await fetch(`${API_BASE}/api/bot/media`, {
+          const res = await apiFetch(`/api/bot/media`, {
             method: "POST",
             body: formData,
           })
@@ -6700,7 +6700,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
       const previewUrl = mediaSource.startsWith("http://") || mediaSource.startsWith("https://")
         ? mediaSource
         : mediaSource
-          ? `${API_BASE}${mediaSource.startsWith("/") ? "" : "/"}${mediaSource}`
+          ? apiUrl(mediaSource.startsWith("/") ? mediaSource : `/${mediaSource}`)
           : ""
 
       return (
@@ -7289,7 +7289,7 @@ export default function BotFlowBuilder({ readOnly = false }: { readOnly?: boolea
                       onClick={() => {
                         if (selectedFlowId) {
                           setLoadingNodes(true)
-                          fetch(`${API_BASE}/api/bot/flows/${selectedFlowId}/nodes`)
+                          apiFetch(`/api/bot/flows/${selectedFlowId}/nodes`)
                             .then((res) => res.json())
                             .then((data) => {
                               const list: BotNode[] = data.nodes ?? data
