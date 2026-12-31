@@ -98,9 +98,10 @@ if [ -n "$ENVHITS" ]; then
     while IFS= read -r h; do err "env() fuera de config/: $h  (usar config('...'))"; done <<< "$ENVHITS"; H=1
 fi
 
-# Posibles secretos (no se muestra el valor)
+# Posibles secretos (no se muestra el valor). Se excluye lang/: son etiquetas de pantalla, no valores.
 SECRETS="$(grep -iE "(password|passwd|secret|token|api[_-]?key|apikey|authorization)['\"]?[[:space:]]*(=>|=|:)[[:space:]]*['\"][^'\"\$]{8,}['\"]" "$TMP/code" \
-    | grep -vE '\b(env|config)\(' | grep -vE "(placeholder|label|title|description|type|name)['\"]?[[:space:]]*[=:]" | cut -d: -f1,2)"
+    | grep -vE '\b(env|config)\(' | grep -vE "(placeholder|label|title|description|type|name)['\"]?[[:space:]]*[=:]" \
+    | grep -vE '^lang/' | cut -d: -f1,2)"
 if [ -n "$SECRETS" ]; then
     while IFS= read -r h; do err "posible secreto escrito en el código (valor oculto): $h"; done <<< "$SECRETS"; H=1
 fi
