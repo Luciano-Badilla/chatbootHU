@@ -157,7 +157,6 @@ Ejemplo local con subcarpeta:
 APP_HOST=192.168.100.2
 APP_URL="http://${APP_HOST}/chatbot/public"
 VITE_APP_URL="${APP_URL}"
-VITE_API_BASE_URL=/chatbot/public
 VITE_DEV_SERVER="http://${APP_HOST}:5173"
 ```
 
@@ -301,7 +300,6 @@ VITE_PUSHER_PORT="${PUSHER_PORT}"
 VITE_PUSHER_SCHEME="${PUSHER_SCHEME}"
 VITE_PUSHER_APP_CLUSTER="${PUSHER_APP_CLUSTER}"
 VITE_DEV_SERVER=
-VITE_API_BASE_URL=
 VITE_APP_URL=
 
 MQTT_HOST=
@@ -317,7 +315,7 @@ Notas:
 
 - `APP_KEY` se genera con `php artisan key:generate`.
 - En produccion usar `APP_ENV=production` y `APP_DEBUG=false`.
-- `APP_URL`, `VITE_APP_URL` y `VITE_API_BASE_URL` deben coincidir con la URL real.
+- `APP_URL` y `VITE_APP_URL` deben coincidir con la URL real.
 - Los datos de WhatsApp tambien pueden configurarse desde el panel de configuracion; el sistema prioriza `system_settings` y usa `.env` como fallback.
 
 ## MQTT / Mosquitto
@@ -486,4 +484,4 @@ En produccion se recomienda `QUEUE_CONNECTION=database` o Redis. El scheduler ej
 - Si los mensajes llegan a Meta pero no al sistema, revisar que el webhook configurado en Meta apunte a este proyecto.
 - Si el chat no actualiza en vivo, revisar Mosquitto, `MQTT_HOST`, `VITE_MOSQUITTO_HOST` y limpiar cache de configuracion.
 - Si los medios no abren, confirmar `php artisan storage:link` y permisos de `storage/`.
-- Si se usa una URL con subcarpeta como `/chatbot/public`, mantener consistentes `APP_URL`, `VITE_APP_URL` y `VITE_API_BASE_URL`.
+- Si se usa una URL con subcarpeta como `/chatbot/public`, mantener consistentes `APP_URL` y `VITE_APP_URL`.
