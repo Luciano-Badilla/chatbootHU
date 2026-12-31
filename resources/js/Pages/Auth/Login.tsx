@@ -10,11 +10,11 @@ import {
 } from 'shadcn/components/ui/field';
 import { Input } from 'shadcn/components/ui/input';
 import { route } from 'ziggy-js';
+import { apiUrl } from '../../lib/api';
 
 export default function Login({ status }) {
-    const publicUrl = import.meta.env.VITE_APP_URL?.replace(/\/$/, '') ?? '';
-    const logoUrl = `${publicUrl}/images/hu_icon_new.png`;
-    const loginImageUrl = `${publicUrl}/images/login_image.jpg`;
+    const logoUrl = apiUrl('/images/hu_icon_new.png');
+    const loginImageUrl = apiUrl('/images/login_image.jpg');
 
     const { data, setData, post, processing, errors, reset } = useForm({
         email: '',

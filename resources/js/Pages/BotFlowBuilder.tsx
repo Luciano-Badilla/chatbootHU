@@ -49,6 +49,7 @@ import {
   CardContent,
 } from "shadcn/components/ui/card"
 import { cn } from "shadcn/lib/utils"
+import { API_BASE } from "../lib/api"
 import { Badge } from "shadcn/components/ui/badge"
 
 type NodeType = "text" | "link_button" | "buttons" | "list" | "input" | "handoff" | "email" | "person_lookup" | "person_create" | "appointment_lookup" | "appointment_create" | "appointment_cancel" | "health_insurance_select" | "health_insurance_plan_select" | "specialty_search" | "doctor_select" | "availability_select" | "image" | "document" | "video" | "audio" | "contact" | "location"
@@ -1614,7 +1615,6 @@ const CanvasBotNode = memo(function CanvasBotNode({ data }: NodeProps<FlowNode<C
   )
 })
 
-const API_BASE = (import.meta.env.VITE_APP_URL || "").replace(/\/$/, "")
 
 const MAX_BUTTONS = 3 // WhatsApp/Meta permite hasta 3 botones reply
 const MAX_LIST_ROWS = 10

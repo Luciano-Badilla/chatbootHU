@@ -1,8 +1,8 @@
 import { Link } from '@inertiajs/react';
+import { apiUrl } from '../lib/api';
 
 export default function Guest({ children }) {
-    const appUrl = import.meta.env.VITE_APP_URL || '';
-    const hospitalLogoUrl = `${appUrl}/storage/images/hu_icon_new.png`;
+    const hospitalLogoUrl = apiUrl('/storage/images/hu_icon_new.png');
 
     return (
         <div className="relative min-h-screen overflow-hidden bg-[#f4f8fb]">

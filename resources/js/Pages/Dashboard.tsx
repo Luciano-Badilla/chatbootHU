@@ -39,9 +39,9 @@ import { Badge } from "shadcn/components/ui/badge"
 import { Button } from "shadcn/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "shadcn/components/ui/card"
 import { DateRangePicker, dateFromIso, isoFromDate } from "../Components/DateRangePicker"
+import { apiUrl } from "../lib/api"
 import { formatDate, formatNumber } from "../lib/format"
 
-const APP_URL = import.meta.env.VITE_APP_URL || ""
 
 type SummaryCard = {
   key: string
@@ -215,7 +215,7 @@ function ActivityDirectionIcon({ activityKey, className }: { activityKey: Activi
 }
 
 function navigateTo(path: string) {
-  window.location.href = `${APP_URL}${path}`
+  window.location.href = apiUrl(path)
 }
 
 function formatCompactDate(value: string) {
@@ -237,10 +237,10 @@ function DashboardRangePicker({ period, mobile = false }: { period: DashboardPer
       align={mobile ? "start" : "end"}
       onApply={(range) => {
         if (range.from && range.to) {
-          router.get(`${APP_URL}/dashboard`, { from: isoFromDate(range.from), to: isoFromDate(range.to) }, { preserveScroll: true })
+          router.get(apiUrl("/dashboard"), { from: isoFromDate(range.from), to: isoFromDate(range.to) }, { preserveScroll: true })
         }
       }}
-      onReset={() => router.get(`${APP_URL}/dashboard`, { period: 7 }, { preserveScroll: true })}
+      onReset={() => router.get(apiUrl("/dashboard"), { period: 7 }, { preserveScroll: true })}
       trigger={
         <button
           type="button"
@@ -399,7 +399,7 @@ export default function Dashboard() {
             <button
               key={days}
               type="button"
-              onClick={() => router.get(`${APP_URL}/dashboard`, { period: days }, { preserveScroll: true })}
+              onClick={() => router.get(apiUrl("/dashboard"), { period: days }, { preserveScroll: true })}
               className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${!props.period.is_custom && props.period.days === days ? "bg-white text-[#013765] shadow-sm" : "text-white/80 hover:bg-white/10 hover:text-white"}`}
             >
               {days === 1 ? "Hoy" : `${days} días`}
@@ -417,7 +417,7 @@ export default function Dashboard() {
         </div>
         <div className="flex flex-wrap gap-2 md:hidden">
           {[1, 7, 30].map((days) => (
-            <Button key={days} size="sm" variant={!props.period.is_custom && props.period.days === days ? "default" : "outline"} onClick={() => router.get(`${APP_URL}/dashboard`, { period: days })}>
+            <Button key={days} size="sm" variant={!props.period.is_custom && props.period.days === days ? "default" : "outline"} onClick={() => router.get(apiUrl("/dashboard"), { period: days })}>
               {days === 1 ? "Hoy" : `${days} días`}
             </Button>
           ))}

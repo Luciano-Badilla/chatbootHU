@@ -33,23 +33,23 @@ import {
   useSidebar,
 } from "shadcn/components/ui/sidebar"
 import { cn } from "shadcn/lib/utils"
+import { API_BASE, apiUrl } from "../lib/api"
 
-const APP_URL = import.meta.env.VITE_APP_URL || ""
-const HOSPITAL_LOGO_URL = `${APP_URL}/images/hu_icon_new.png`
-const HOSPITAL_FAVICON_URL = `${APP_URL}/favicon-48x48.png`
+const HOSPITAL_LOGO_URL = apiUrl("/images/hu_icon_new.png")
+const HOSPITAL_FAVICON_URL = apiUrl("/favicon-48x48.png")
 
 const navigationItems: Array<{ label: string; href: string; icon: LucideIcon; permission?: string }> = [
-  { label: "Inicio", href: `${APP_URL}/dashboard`, icon: LayoutDashboard },
-  { label: "Mensajes", href: `${APP_URL}/chat-panel`, icon: MessageSquare },
-  { label: "Webchat", href: `${APP_URL}/webchat`, icon: Globe2 },
-  { label: "Control de operadores", href: `${APP_URL}/operator-control`, icon: UsersRound, permission: "can_view_all_chats" },
-  { label: "Respuestas rapidas", href: `${APP_URL}/quick-replies-panel`, icon: MessageSquareText },
-  { label: "Agenda", href: `${APP_URL}/agenda-panel`, icon: Contact },
-  { label: "Campañas", href: `${APP_URL}/campaigns-panel`, icon: Megaphone, permission: "can_manage_campaigns" },
-  { label: "Flujos", href: `${APP_URL}/bot/flows`, icon: GitBranch, permission: "can_view_flows" },
-  { label: "Configuracion", href: `${APP_URL}/settings-panel`, icon: Settings, permission: "can_manage_settings" },
-  { label: "Auditoria", href: `${APP_URL}/audit-panel`, icon: ShieldCheck, permission: "can_view_audit" },
-  { label: "Almacenamiento", href: `${APP_URL}/storage-panel`, icon: HardDrive, permission: "can_manage_storage" },
+  { label: "Inicio", href: apiUrl("/dashboard"), icon: LayoutDashboard },
+  { label: "Mensajes", href: apiUrl("/chat-panel"), icon: MessageSquare },
+  { label: "Webchat", href: apiUrl("/webchat"), icon: Globe2 },
+  { label: "Control de operadores", href: apiUrl("/operator-control"), icon: UsersRound, permission: "can_view_all_chats" },
+  { label: "Respuestas rapidas", href: apiUrl("/quick-replies-panel"), icon: MessageSquareText },
+  { label: "Agenda", href: apiUrl("/agenda-panel"), icon: Contact },
+  { label: "Campañas", href: apiUrl("/campaigns-panel"), icon: Megaphone, permission: "can_manage_campaigns" },
+  { label: "Flujos", href: apiUrl("/bot/flows"), icon: GitBranch, permission: "can_view_flows" },
+  { label: "Configuracion", href: apiUrl("/settings-panel"), icon: Settings, permission: "can_manage_settings" },
+  { label: "Auditoria", href: apiUrl("/audit-panel"), icon: ShieldCheck, permission: "can_view_audit" },
+  { label: "Almacenamiento", href: apiUrl("/storage-panel"), icon: HardDrive, permission: "can_manage_storage" },
 ]
 
 export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { currentPath?: string; onNavigate?: (href: string) => void }) {
@@ -106,7 +106,7 @@ export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { current
               type="button"
               className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white p-0.5 transition hover:scale-[1.02]"
               onClick={() => {
-                navigateTo(`${APP_URL}/dashboard`)
+                navigateTo(apiUrl("/dashboard"))
                 setOpenMobile(false)
               }}
             >
@@ -117,7 +117,7 @@ export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { current
               type="button"
               className="flex h-16 w-full shrink-0 items-center justify-center rounded-xl bg-white shadow-sm transition hover:scale-[1.01]"
               onClick={() => {
-                navigateTo(`${APP_URL}/dashboard`)
+                navigateTo(apiUrl("/dashboard"))
                 setOpenMobile(false)
               }}
             >
@@ -134,7 +134,7 @@ export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { current
             <SidebarMenu>
               {navigationItems.filter((item) => !item.permission || permissions[item.permission]).map((item) => {
                 const Icon = item.icon
-                const isActive = currentPath === item.href.replace(APP_URL, "")
+                const isActive = currentPath === item.href.replace(API_BASE, "")
 
                 return (
                   <SidebarMenuItem key={item.label}>
@@ -164,13 +164,13 @@ export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { current
           tabIndex={0}
           title="Mi perfil"
           onClick={() => {
-            navigateTo(`${APP_URL}/profile`)
+            navigateTo(apiUrl("/profile"))
             setOpenMobile(false)
           }}
           onKeyDown={(event) => {
             if (event.key === "Enter" || event.key === " ") {
               event.preventDefault()
-              navigateTo(`${APP_URL}/profile`)
+              navigateTo(apiUrl("/profile"))
               setOpenMobile(false)
             }
           }}
@@ -200,7 +200,7 @@ export function AppSidebar({ currentPath = "/dashboard", onNavigate }: { current
               compact && "mt-0 justify-center px-0",
             )}
             onClick={() => {
-              navigateTo(`${APP_URL}/logout`)
+              navigateTo(apiUrl("/logout"))
               setOpenMobile(false)
             }}
           >
