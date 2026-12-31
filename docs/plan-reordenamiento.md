@@ -1,0 +1,50 @@
+# Plan de reordenamiento: estado
+
+Tareas ordenadas de menor a mayor riesgo. Cada una se marca al terminarla.
+El detalle de las pruebas de cada punto está en [plan-de-testeo-refactor.md](plan-de-testeo-refactor.md).
+
+Leyenda: ✅ corregido · ⏳ pendiente
+
+## Completado antes de esta lista
+
+| Qué | Estado | Commit |
+|---|---|---|
+| Punto 1: limpiar archivos sueltos de la raíz | ✅ | `1a035f6` |
+| Plan de testeo del reordenamiento | ✅ | `85f0a0e` |
+| Punto 4: `env()` fuera de `config/` (MQTT, WhatsApp, API de personas) | ✅ | `77642b8`, `ad38c59`, `9c5360d` |
+| Aviso y archivado de chats en espera sin operador disponible | ✅ | `84ee4a7` |
+| `CLAUDE.md` y skill `huni-chat-convenciones` | ✅ | `d92b520` |
+
+## Lista de tareas
+
+| # | Tarea | Riesgo | Estado |
+|---|---|---|---|
+| 1 | Reiniciar workers y scheduler | Muy bajo | ✅ 31/12/2026 |
+| 2 | Prerrequisito de pruebas (`phpunit.xml` y guardia en `tests/`) | Muy bajo | ✅ 31/12/2026 |
+| 3 | Candado del punto 4 (prueba que falla si vuelve un `env()` en `app/`) | Muy bajo | ✅ 31/12/2026 |
+| 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ⏳ |
+| 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ⏳ |
+| 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ⏳ |
+| 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ⏳ |
+| 8 | Punto 2: publicador MQTT único | Medio | ⏳ |
+| 9 | Punto 7: partir los componentes gigantes del frontend | Medio | ⏳ |
+| 10 | Duplicados en `BotInactivityService` (los dos bloques de archivado) | Medio | ⏳ |
+| 11 | Punto 6: partir `WhatsAppController` | Alto | ⏳ |
+
+`config:cache` queda fuera de la lista: es una decisión de despliegue y no una tarea de código.
+
+## Notas por tarea
+
+**1. Reiniciar workers y scheduler: no hizo falta.**
+- El worker (`chatboot-campaign-worker`) corre con `--max-time=3600`: se recicla solo cada hora. Su última carga fue el 31/12 a las 16:54, así que ya tiene todo el código commiteado.
+- El scheduler (`chatboot-scheduler`) usa `schedule:work`, que lanza un proceso nuevo de `schedule:run` cada minuto: ya ejecuta el código actual. Se comprobó en la práctica: el archivado de chats sin asignar corrió con el código nuevo sin reiniciarlo.
+- Reiniciar los servicios además requiere `sudo`, que pide contraseña.
+
+**2. Prerrequisito de pruebas.**
+- `phpunit.xml` pasa a sqlite en memoria y fuerza valores inertes (cola, broadcast y log en `null`, MQTT en `127.0.0.1`, credenciales de WhatsApp y de la API de personas falsas).
+- `tests/CreatesApplication.php` aborta **antes** de que `RefreshDatabase` migre si la base no es sqlite en memoria o una base cuyo nombre termine en `_test`.
+- `tests/TestCase.php` activa `Http::preventStrayRequests()`.
+- Se comprobó que, con la configuración real de producción (MySQL, entorno `local`), la guardia abortaría. No se corrió ningún test.
+- **Limitación detectada:** 4 migraciones usan `ALTER TABLE ... MODIFY` (solo MySQL) y no corren en sqlite. Para probar con el esquema completo hay que crear una base MySQL `chatboot_test`. Decisión pendiente.
+
+**3. Candado del punto 4.** `tests/Unit/NoEnvOutsideConfigTest.php` recorre `app/`, `routes/`, `bootstrap/`, `database/` y `resources/views/` con el analizador de PHP (ignora comentarios, textos y métodos llamados `env`). No arranca la aplicación ni usa la base. El detector se verificó sin PHPUnit con 9 casos de prueba: encuentra 19 llamadas en un commit viejo del controlador y 0 en el código actual.
