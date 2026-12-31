@@ -8,7 +8,7 @@ Sitio: https://uni.hospital.uncu.edu.ar. Se responde en español (rioplatense).
 Este servidor atiende pacientes y operadores reales. El PHP se ejecuta en vivo apenas se guarda el archivo; el frontend necesita `npm run build`.
 
 **Nunca, sin autorización expresa del usuario:**
-- Correr tests (`php artisan test`, `phpunit`). `phpunit.xml` no aísla la base y varios tests usan `RefreshDatabase`: correrían migraciones destructivas sobre la base real.
+- Correr tests (`php artisan test`, `phpunit`) en este servidor. `phpunit.xml` fuerza sqlite en memoria y `tests/CreatesApplication.php` aborta si la base no es de pruebas, pero la garantía todavía no está probada y 4 migraciones son solo de MySQL (no corren en sqlite). Las pruebas se corren en un entorno aislado (clon fuera de este servidor).
 - Modificar o borrar datos. Las consultas a la base son solo de lectura.
 - Correr migraciones sin un backup verificado antes.
 - Commitear o pushear. Este servidor no puede pushear (sin credenciales de GitHub): lo hace el usuario desde VS Code.

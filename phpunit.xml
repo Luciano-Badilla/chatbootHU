@@ -21,12 +21,30 @@
         <env name="APP_ENV" value="testing"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="CACHE_DRIVER" value="array"/>
-        <!-- <env name="DB_CONNECTION" value="sqlite"/> -->
-        <!-- <env name="DB_DATABASE" value=":memory:"/> -->
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
+
+        <!--
+            Aislamiento de producción. Las pruebas NUNCA deben tocar la base ni los servicios reales.
+            - La base por defecto es sqlite en memoria. Para probar contra MySQL hay que pasar una base
+              cuyo nombre termine en "_test" (DB_CONNECTION=mysql DB_DATABASE=chatboot_test).
+            - tests/CreatesApplication.php aborta antes de migrar si la base no es de pruebas.
+            - Todo lo demás se fuerza a valores inertes.
+        -->
+        <env name="DB_CONNECTION" value="sqlite"/>
+        <env name="DB_DATABASE" value=":memory:"/>
+        <env name="QUEUE_CONNECTION" value="null" force="true"/>
+        <env name="BROADCAST_DRIVER" value="null" force="true"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
+        <env name="MQTT_HOST" value="127.0.0.1" force="true"/>
+        <env name="VITE_MOSQUITTO_HOST" value="127.0.0.1" force="true"/>
+        <env name="WHATSAPP_ACCESS_TOKEN" value="token-de-prueba" force="true"/>
+        <env name="WHATSAPP_PHONE_ID" value="phone-id-de-prueba" force="true"/>
+        <env name="WHATSAPP_WABA_ID" value="waba-id-de-prueba" force="true"/>
+        <env name="WHATSAPP_VERIFY_TOKEN" value="verify-de-prueba" force="true"/>
+        <env name="HOSPITAL_PERSON_API_BASE" value="http://personas.test" force="true"/>
+        <env name="HOSPITAL_PERSON_API_KEY" value="key-de-prueba" force="true"/>
     </php>
 </phpunit>
