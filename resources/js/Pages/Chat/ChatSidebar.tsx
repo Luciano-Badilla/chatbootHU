@@ -10,6 +10,7 @@ import { Badge } from "shadcn/components/ui/badge"
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "shadcn/components/ui/command"
 import { Popover, PopoverContent, PopoverTrigger } from "shadcn/components/ui/popover"
 import { cn } from "shadcn/lib/utils"
+import { apiFetch } from "../../lib/api"
 import type { Chat } from "./ChatPanel"
 import NewWhatsAppChatDialog from "./NewWhatsAppChatDialog"
 import { formatDistanceToNow } from "date-fns"
@@ -311,8 +312,7 @@ export default function ChatSidebar({
     setLoadingOperators(true)
     setOperatorLoadError("")
 
-    fetch(`${import.meta.env.VITE_APP_URL}/api/chat-panel/operators`, {
-      headers: { Accept: "application/json" },
+    apiFetch(`/api/chat-panel/operators`, {
     })
       .then(async (response) => {
         if (!response.ok) throw new Error("No se pudo cargar la lista de operadores.")
@@ -688,7 +688,7 @@ export default function ChatSidebar({
     window.dispatchEvent(new CustomEvent("chat:read", { detail: { chatId: normalizedChatId } }))
 
     try {
-      await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/${normalizedChatId}/open`, {
+      await apiFetch(`/api/chats/${normalizedChatId}/open`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })
@@ -697,7 +697,7 @@ export default function ChatSidebar({
     }
 
     try {
-      await fetch(`${import.meta.env.VITE_APP_URL}/api/message/markAsRead/${normalizedChatId}`, {
+      await apiFetch(`/api/message/markAsRead/${normalizedChatId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })

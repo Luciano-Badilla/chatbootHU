@@ -6,6 +6,7 @@ import ChatMain from "./ChatMain"
 import ChatInfo from "./ChatInfo"
 import mqtt from "mqtt"
 import { mqttWebSocketUrl } from "../../lib/mqtt"
+import { apiFetch, apiUrl } from "../../lib/api"
 import { usePage } from "@inertiajs/react"
 import { AlertTriangle, Eye, X } from "lucide-react"
 import { toast } from "sonner"
@@ -180,8 +181,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     if (selectedChatIdRef.current) params.set("selected_chat_id", selectedChatIdRef.current)
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/list?${params.toString()}`, {
-        headers: { Accept: "application/json" },
+      const res = await apiFetch(`/api/chats/list?${params.toString()}`, {
       })
       const contentType = res.headers.get("content-type") ?? ""
       if (!contentType.includes("application/json")) {
@@ -320,7 +320,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
       ? selectedChat.id
       : null
     const notifyCurrentChat = () => {
-      fetch(`${import.meta.env.VITE_APP_URL}/api/operators/me/current-chat`, {
+      apiFetch(`/api/operators/me/current-chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: currentChatId }),
@@ -374,7 +374,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     setFinishingAttention(true)
 
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/${chatId}/finish-operator-attention`, {
+      const res = await apiFetch(`/api/chats/${chatId}/finish-operator-attention`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })
@@ -408,7 +408,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     if (!selectedChatId || !canFinishAttention) return false
     setFinishingAttention(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/${selectedChatId}/finish-operator-attention`, {
+      const res = await apiFetch(`/api/chats/${selectedChatId}/finish-operator-attention`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
       })
@@ -431,7 +431,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
     if (!selectedChatId || !authUser?.id || takingChat) return
     setTakingChat(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/${selectedChatId}/operator`, {
+      const res = await apiFetch(`/api/chats/${selectedChatId}/operator`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ active: true }),
@@ -483,8 +483,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
         return
       }
       Array.from(refreshIds).slice(0, 100).forEach((id) => params.append("ids[]", id))
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/chats/snapshot?${params.toString()}`, {
-        headers: { Accept: "application/json" },
+      const res = await apiFetch(`/api/chats/snapshot?${params.toString()}`, {
       })
       if (!res.ok) {
         console.error("Error cargando snapshot de chats:", await res.text())
@@ -1003,7 +1002,7 @@ export function ChatPanel({ chats: initialChats, initialCounts, initialHasMore =
       <StartupCurtain
         visible={showStartupCurtain || !panelMqttConnected}
         leaving={startupCurtainLeaving && panelMqttConnected}
-        logoSrc={`${import.meta.env.VITE_APP_URL}/images/hu_icon_new.png`}
+        logoSrc={apiUrl("/images/hu_icon_new.png")}
         subtitle="Conectando el panel de atención"
         error={!showStartupCurtain && !panelMqttConnected ? "reconnecting" : undefined}
       />

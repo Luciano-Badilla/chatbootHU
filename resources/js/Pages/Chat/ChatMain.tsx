@@ -14,6 +14,7 @@ import type { Chat, Message } from "./ChatPanel"
 import { cn } from "shadcn/lib/utils"
 import mqtt from "mqtt"
 import { mqttWebSocketUrl } from "../../lib/mqtt"
+import { apiFetch, apiUrl } from "../../lib/api"
 import { toast } from "sonner"
 import CampaignIndividualDialog from "./CampaignIndividualDialog"
 import { format, isToday, isYesterday, parseISO } from "date-fns"
@@ -611,9 +612,8 @@ export default function ChatMain({
       return url
     }
 
-    // Ruta relativa (/storage/...) → la pegamos al VITE_APP_URL
-    const base = (import.meta.env.VITE_APP_URL || "").replace(/\/$/, "")
-    return `${base}${url}`
+    // Ruta relativa (/storage/...) → la pegamos a la dirección base
+    return apiUrl(url)
   }
 
   const galleryPreviews = messages.flatMap((message) => message.media_url && ["image", "video"].includes(message.message_type ?? "") ? [{ type: message.message_type as "image" | "video", url: buildMediaSrc(message.media_url) }] : [])
@@ -706,8 +706,8 @@ export default function ChatMain({
         const params = new URLSearchParams({ limit: "50" })
         if (navigationRequest) params.set("around_id", navigationRequest.messageId)
 
-        const res = await fetch(
-          `${import.meta.env.VITE_APP_URL}/api/chat/messages/${chat.id}?${params.toString()}`,
+        const res = await apiFetch(
+          `/api/chat/messages/${chat.id}?${params.toString()}`,
         )
 
         if (!res.ok) {
@@ -752,8 +752,8 @@ export default function ChatMain({
     prependingMessagesRef.current = true
 
     try {
-      const response = await fetch(
-        `${import.meta.env.VITE_APP_URL}/api/chat/messages/${chat.id}?limit=50&before_id=${oldestId}`,
+      const response = await apiFetch(
+        `/api/chat/messages/${chat.id}?limit=50&before_id=${oldestId}`,
       )
       if (!response.ok) throw new Error(await response.text())
       const data = await response.json()
@@ -1167,8 +1167,8 @@ export default function ChatMain({
     setSending(true)
 
     try {
-      const res = await fetch(
-        `${import.meta.env.VITE_APP_URL}/api/message/send`,
+      const res = await apiFetch(
+        `/api/message/send`,
         {
           method: "POST",
           headers: {
@@ -1276,7 +1276,7 @@ export default function ChatMain({
         lat: String(latitude),
         lon: String(longitude),
       })
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/location/reverse?${params.toString()}`)
+      const response = await apiFetch(`/api/location/reverse?${params.toString()}`)
       if (!response.ok) return null
       const payload = await response.json()
       const data = payload?.data ?? payload
@@ -1428,7 +1428,7 @@ export default function ChatMain({
         limit: "6",
         q: query,
       })
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/location/search?${params.toString()}`)
+      const response = await apiFetch(`/api/location/search?${params.toString()}`)
       if (!response.ok) {
         const payload = await response.json().catch(() => null)
         toast.error(payload?.message || "No se pudo buscar la direccion")
@@ -1513,7 +1513,7 @@ export default function ChatMain({
     const loadQuickReplies = async () => {
       setQuickRepliesLoading(true)
       try {
-        const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/quick-replies`)
+        const response = await apiFetch(`/api/quick-replies`)
         if (!response.ok) throw new Error(await response.text())
         const data = await response.json()
         setQuickReplies(Array.isArray(data.quick_replies) ? data.quick_replies : [])
@@ -1539,7 +1539,7 @@ export default function ChatMain({
     try {
       const params = new URLSearchParams()
       if (agendaSearch.trim()) params.set("q", agendaSearch.trim())
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/agenda/contacts?${params.toString()}`)
+      const res = await apiFetch(`/api/agenda/contacts?${params.toString()}`)
       const data = await res.json()
       setAgendaContacts(Array.isArray(data.contacts) ? data.contacts : [])
     } catch (error) {
@@ -1576,7 +1576,7 @@ export default function ChatMain({
 
     const payload = normalizedContactDraft(draft)
 
-    const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/agenda/contacts`, {
+    const res = await apiFetch(`/api/agenda/contacts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -1612,7 +1612,7 @@ export default function ChatMain({
 
     setSendingContact(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/message/send-contact`, {
+      const res = await apiFetch(`/api/message/send-contact`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ chat_id: chat.id, ...payload }),
@@ -1663,7 +1663,7 @@ export default function ChatMain({
 
     setSendingLocation(true)
     try {
-      const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/message/send-location`, {
+      const res = await apiFetch(`/api/message/send-location`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -1899,7 +1899,7 @@ export default function ChatMain({
       formData.append("file", file)
       formData.append("media_kind", "audio")
 
-      const response = await fetch(`${import.meta.env.VITE_APP_URL}/api/message/send-media`, {
+      const response = await apiFetch(`/api/message/send-media`, {
         method: "POST",
         body: formData,
       })
@@ -2055,7 +2055,7 @@ export default function ChatMain({
         formData.append("media_kind", item.type)
         if (caption && i === 0) formData.append("caption", caption)
 
-        const res = await fetch(`${import.meta.env.VITE_APP_URL}/api/message/send-media`, {
+        const res = await apiFetch(`/api/message/send-media`, {
           method: "POST",
           body: formData,
         })
@@ -3199,7 +3199,7 @@ export default function ChatMain({
                   ))}
                 </div>
                 <a
-                  href={`${import.meta.env.VITE_APP_URL}/quick-replies-panel`}
+                  href={apiUrl("/quick-replies-panel")}
                   className="flex items-center justify-center gap-2 border-t border-slate-100 px-4 py-2.5 text-xs font-semibold text-[#013765] transition-colors hover:bg-slate-50"
                 >
                   Administrar respuestas
@@ -3612,7 +3612,7 @@ export default function ChatMain({
                     size="sm"
                     className="bg-[#013765] text-white hover:bg-[#012e54]"
                     onClick={() => {
-                      window.location.href = `${import.meta.env.VITE_APP_URL}/agenda-panel`
+                      window.location.href = apiUrl("/agenda-panel")
                     }}
                   >
                     <Contact className="mr-2 h-4 w-4" />
