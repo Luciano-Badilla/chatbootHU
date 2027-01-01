@@ -25,8 +25,8 @@ Leyenda: ✅ corregido · 🔄 en curso · ⏳ pendiente
 | 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ✅ 31/12/2026 |
 | 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ✅ 31/12/2026 (tandas 1, 2, 3, 4a, 4b, 4c y 4d) |
 | 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ✅ 31/12/2026 (`fb58d2e`) |
-| 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ✅ 31/12/2026 (`abcf6f8` y tanda 2) |
-| 8 | Punto 2: publicador MQTT único | Medio | ⏳ |
+| 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ✅ 31/12/2026 (`abcf6f8` y `4e0e051`) |
+| 8 | Punto 2: publicador MQTT único | Medio | 🔄 tanda 1 hecha (`c0f89e8`); falta `WhatsAppController` |
 | 9 | Punto 7: partir los componentes gigantes del frontend | Medio | ⏳ |
 | 10 | Duplicados en `BotInactivityService` (los dos bloques de archivado) | Medio | ⏳ |
 | 11 | Punto 6: partir `WhatsAppController` | Alto | ⏳ |
@@ -85,3 +85,25 @@ Leyenda: ✅ corregido · 🔄 en curso · ⏳ pendiente
 **7 (tanda 1).** Nuevo `WhatsAppCloudClient` (token, phone id, WABA y versión: Configuración primero, `.env` de respaldo; métodos `sendMessage`, `uploadMedia`, `mediaInfo`, `downloadMedia`, `templatesPage`). Migrados `BotInactivityService`, `WhatsAppTemplateMessageService` y `WhatsAppTemplateSyncService`; probado a mano con WhatsApp, sin errores en el log. Hoy no hay versión, token ni phone id guardados en Configuración: todo sale del `.env` (`v22.0`). **Falta la tanda 2:** ~17 llamadas en `WhatsAppController` (envíos del operador y del bot, subida y descarga de archivos).
 
 **7 (tanda 2, cierre).** `WhatsAppController` usa el cliente único en sus 16 llamadas (12 envíos, 2 subidas, datos y descarga de media); se borraron los helpers de token y phone id y un `Log::info` de depuración. `downloadMedia` no manda `Accept: application/json` (es un archivo binario). Probado a mano por el usuario: envíos del operador, recepción de archivos y flujos del bot, sin errores en el log. Queda fuera el ping de conectividad a `graph.facebook.com` de `RecoverUnansweredBotChats`.
+
+**8 (tanda 1).** Nuevo `MqttPublisher` (`publish` y `publishMany`, QoS 0, sin excepciones; puerto y tiempos de 1 s en `config/mqtt.php`). Migrados 10 bloques en 6 archivos (login, `ChatController`, `OperatorControlController`, `WebchatController`, el job de campañas y `BotInactivityService`). Los 5 bloques que esperaban hasta 60 s al broker ahora esperan 1 s; el log de un fallo pasa a `warning` y el host ausente se avisa una sola vez. Probado con navegador y chats de prueba: chat nuevo, tomar, mensajes, finalizar, reinicio del paciente, login/logout en el Control de operadores y archivado por inactividad (11 min), todo en vivo y sin errores. **No probado:** pausar o reanudar el bot con el botón (el usuario de prueba no tiene el permiso), reasignar y cambiar disponibilidad desde el Control de operadores, y el archivado de chats de campaña. **Falta la tanda 2:** los bloques de `WhatsAppController`.
+
+## Otros commits de la serie
+
+| Qué | Commit |
+|---|---|
+| Borrar el aviso de finalizar atención de `ChatPanel` (inalcanzable desde `cb55a11`) | `7e2cd27` |
+| Nombres legibles en los mensajes de validación de Configuración | `e2438fb` |
+| `revisar-diff.sh`: no marca etiquetas de `lang/`, la URL de Graph ni la conexión MQTT dentro de sus clientes únicos | `2df4e10`, `1951337`, `5823c3d` |
+
+## Otros pendientes (sin número)
+
+- **Logs:** el entorno se llama `local` (no `production`), así que hay que buscar `local.ERROR`. Rotación del archivo único (`LOG_CHANNEL=daily`, requiere editar el `.env`). Hay 2 jobs fallidos en la cola sin investigar.
+- **Errores de `MQTT Error (message status)`** en el log (socket cerrado): código de `WhatsAppController`, se revisa en la tanda 2 de la tarea 8.
+- **Dashboard:** etiquetas del eje X en inglés.
+- **Agenda:** el borrado definitivo no pide confirmación.
+- **Configuración:** un campo de minutos vacío manda 0 y da error 422.
+- **Duplicados:** los `where('attention_status', …)` repetidos son candidatos a scopes del modelo (tareas 10 y 11).
+- **Pruebas PHP:** falta decidir dónde correrlas (entorno aislado; 4 migraciones son solo de MySQL).
+- **Datos de prueba en producción:** campaña 297, flujo de bot 7 con sus nodos (en la papelera) y chats "QA Prueba…" archivados. El usuario de prueba 19 queda desactivado.
+- **Frontend:** los textos de estado (`'assigned'`, `'archived'`…) siguen escritos a mano en TypeScript.
