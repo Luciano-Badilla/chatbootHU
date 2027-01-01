@@ -113,7 +113,7 @@ if [ -n "$IPS" ]; then
 fi
 
 # URL de la API de WhatsApp armada a mano
-GRAPH="$(grep -E 'graph\.facebook\.com' "$TMP/code" | cut -d: -f1,2)"
+GRAPH="$(grep -E 'graph\.facebook\.com' "$TMP/code" | grep -v '^app/Services/WhatsAppCloudClient\.php:' | cut -d: -f1,2)"
 if [ -n "$GRAPH" ]; then
     while IFS= read -r h; do warn "URL de Graph API escrita a mano: $h  (usar config('whatsapp.graph_version') o el cliente único)"; done <<< "$GRAPH"; H=1
 fi
