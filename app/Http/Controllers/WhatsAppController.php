@@ -394,17 +394,17 @@ class WhatsAppController extends Controller
                 'contact_id' => $contact->id,
                 'bot_flow_id' => $flow->id ?? null,
                 'bot_node_id' => $flow->start_node_id ?? null,
-                'status' => 'open',
+                'status' => Chat::STATUS_OPEN,
                 'bot_enabled' => (bool) $flow,
                 'bot_state' => [],
                 'last_user_message_at' => now(), // primer contacto
             ]);
         } else {
             // Un mensaje nuevo reabre una conversación archivada y devuelve la atención al bot.
-            $wasClosed = $chat->status === 'closed';
+            $wasClosed = $chat->status === Chat::STATUS_CLOSED;
             if ($wasClosed) {
-                $chat->status = 'open';
-                $chat->attention_status = 'bot';
+                $chat->status = Chat::STATUS_OPEN;
+                $chat->attention_status = Chat::ATTENTION_BOT;
                 $chat->closed_at = null;
                 $chat->closed_by = null;
                 $chat->closed_by_user_id = null;
@@ -654,15 +654,15 @@ class WhatsAppController extends Controller
     {
         $chat->refresh();
 
-        if ($chat->status !== 'open'
+        if ($chat->status !== Chat::STATUS_OPEN
             || $chat->operator_id !== null
-            || ! in_array($chat->attention_status, [null, 'bot'], true)) {
+            || ! in_array($chat->attention_status, [null, Chat::ATTENTION_BOT], true)) {
             return;
         }
 
         $chat->update([
-            'status' => 'closed',
-            'attention_status' => 'archived',
+            'status' => Chat::STATUS_CLOSED,
+            'attention_status' => Chat::ATTENTION_ARCHIVED,
             'closed_at' => now(),
             'closed_by' => 'system',
             'closed_by_user_id' => null,
@@ -677,8 +677,8 @@ class WhatsAppController extends Controller
                 'active' => false,
                 'operator_id' => null,
                 'operator_name' => null,
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'bot_enabled' => (bool) $chat->bot_enabled,
                 'assigned_at' => null,
                 'closed_at' => $chat->closed_at?->toIso8601String(),
@@ -722,7 +722,7 @@ class WhatsAppController extends Controller
         try {
             // Si cambió el día o se actualizó la agenda, mover el chat activo
             // al flujo que corresponde hoy antes de procesar este mensaje.
-            if ($chat->status === 'open' && $chat->bot_enabled) {
+            if ($chat->status === Chat::STATUS_OPEN && $chat->bot_enabled) {
                 try {
                     $previousFlowId = (int) ($chat->bot_flow_id ?? 0);
                     $flow = $this->ensureChatUsesDefaultFlow($chat);
@@ -802,17 +802,17 @@ class WhatsAppController extends Controller
     {
         $chat->refresh();
 
-        if ($chat->status === 'closed') {
-            $chat->status = 'open';
+        if ($chat->status === Chat::STATUS_CLOSED) {
+            $chat->status = Chat::STATUS_OPEN;
             $chat->closed_at = null;
             $chat->closed_by = null;
             $chat->closed_by_user_id = null;
             $chat->operator_id = null;
             $chat->assigned_at = null;
-            $chat->attention_status = 'bot';
+            $chat->attention_status = Chat::ATTENTION_BOT;
         }
 
-        $alreadyAssigned = $chat->attention_status === 'assigned';
+        $alreadyAssigned = $chat->attention_status === Chat::ATTENTION_ASSIGNED;
         $chat->tag = 'reprogramacion';
         // Se reemplaza siempre para no mostrar el turno de una reprogramación anterior.
         $this->applyReprogramInfo($chat, $reprogramInfo);
@@ -827,7 +827,7 @@ class WhatsAppController extends Controller
             }
 
             $chat->bot_enabled = false;
-            $chat->attention_status = 'pending_assignment';
+            $chat->attention_status = Chat::ATTENTION_PENDING_ASSIGNMENT;
 
             $state = $this->getState($chat);
             unset($state['assignment_routing'], $state['specialty_search_context']);
@@ -915,13 +915,13 @@ class WhatsAppController extends Controller
     public function markChatWithoutReply(Chat $chat): void
     {
         $chat->refresh();
-        if ($chat->status !== 'open' || $chat->attention_status !== 'bot' || $chat->operator_id !== null) {
+        if ($chat->status !== Chat::STATUS_OPEN || $chat->attention_status !== Chat::ATTENTION_BOT || $chat->operator_id !== null) {
             return;
         }
 
         $chat->tag = 'sin_respuesta';
         $chat->bot_enabled = false;
-        $chat->attention_status = 'pending_assignment';
+        $chat->attention_status = Chat::ATTENTION_PENDING_ASSIGNMENT;
         $state = $this->getState($chat);
         unset($state['assignment_routing'], $state['specialty_search_context']);
         $state['handoff'] = [
@@ -2782,8 +2782,8 @@ class WhatsAppController extends Controller
 
             // apagar bot
             $chat->bot_enabled = false;
-            $chat->status = 'open';
-            $chat->attention_status = 'pending_assignment';
+            $chat->status = Chat::STATUS_OPEN;
+            $chat->attention_status = Chat::ATTENTION_PENDING_ASSIGNMENT;
 
             // por seguridad (por si venÃƒÂ­a de un input)
             $this->clearPendingInput($chat);
@@ -5830,8 +5830,8 @@ class WhatsAppController extends Controller
     {
         $chat->operator_id = null;
         $chat->assigned_at = null;
-        $chat->status = 'closed';
-        $chat->attention_status = 'archived';
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
         $chat->closed_at = now();
         $chat->closed_by = 'bot';
         $chat->closed_by_user_id = null;
@@ -5857,8 +5857,8 @@ class WhatsAppController extends Controller
                 'active' => false,
                 'operator_id' => null,
                 'operator_name' => null,
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'bot_enabled' => true,
             ]), 0);
             $mqtt->disconnect();

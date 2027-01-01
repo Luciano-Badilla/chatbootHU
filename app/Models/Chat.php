@@ -13,7 +13,9 @@ class Chat extends Model
     public const STATUS_OPEN = 'open';
     public const STATUS_CLOSED = 'closed';
 
+    public const ATTENTION_BOT = 'bot';
     public const ATTENTION_PENDING_ASSIGNMENT = 'pending_assignment';
+    public const ATTENTION_ASSIGNED = 'assigned';
     public const ATTENTION_ARCHIVED = 'archived';
 
     public const CLOSED_BY_SYSTEM = 'system';

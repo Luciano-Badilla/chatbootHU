@@ -32,8 +32,8 @@ class RecoverUnansweredBotChats extends Command
 
         $candidates = Chat::query()
             ->where('channel', 'whatsapp')
-            ->where('status', 'open')
-            ->where('attention_status', 'bot')
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_BOT)
             ->where('bot_enabled', true)
             ->whereNull('operator_id')
             ->whereBetween('last_user_message_at', [now()->subMinutes($maxAge), now()->subMinutes($minAge)])
@@ -100,8 +100,8 @@ class RecoverUnansweredBotChats extends Command
         // Otro proceso pudo responder o el paciente escribir de nuevo desde que se armo la lista.
         $newest = Message::query()->where('chat_id', $chat->id)->orderByDesc('id')->value('id');
         if ((int) $newest !== (int) $last->id
-            || $chat->status !== 'open'
-            || $chat->attention_status !== 'bot'
+            || $chat->status !== Chat::STATUS_OPEN
+            || $chat->attention_status !== Chat::ATTENTION_BOT
             || ! $chat->bot_enabled
             || $chat->operator_id !== null) {
             return false;

@@ -283,7 +283,7 @@ class DashboardMetricsService
         $lastMessageBeforeEnd = 'SELECT %s FROM messages WHERE messages.chat_id = chats.id AND messages.created_at <= ? ORDER BY created_at DESC, id DESC LIMIT 1';
 
         return $this->chatQuery($user)
-            ->where('status', 'open')
+            ->where('status', Chat::STATUS_OPEN)
             ->whereRaw('('.sprintf($lastMessageBeforeEnd, 'sender').") = 'contact'", [$end])
             ->whereRaw('('.sprintf($lastMessageBeforeEnd, 'created_at').') BETWEEN ? AND ?', [$end, $start, $end])
             ->count();
@@ -369,7 +369,7 @@ class DashboardMetricsService
     private function pendingChatsQuery(User $user): Builder
     {
         return $this->chatQuery($user)
-            ->where('status', 'open')
+            ->where('status', Chat::STATUS_OPEN)
             ->addSelect([
                 'latest_message_body' => Message::query()->select('body')->whereColumn('chat_id', 'chats.id')->latest('created_at')->latest('id')->limit(1),
                 'latest_message_at' => Message::query()->select('created_at')->whereColumn('chat_id', 'chats.id')->latest('created_at')->latest('id')->limit(1),
@@ -379,7 +379,7 @@ class DashboardMetricsService
 
     private function chatSnapshot(User $user): array
     {
-        $openChats = $this->chatQuery($user)->where('status', 'open');
+        $openChats = $this->chatQuery($user)->where('status', Chat::STATUS_OPEN);
         $channels = (clone $openChats)
             ->selectRaw("COALESCE(channel, 'whatsapp') as channel_key, COUNT(*) as total")
             ->groupByRaw("COALESCE(channel, 'whatsapp')")
@@ -388,7 +388,7 @@ class DashboardMetricsService
             ->selectRaw('attention_status, COUNT(*) as total')
             ->groupBy('attention_status')
             ->pluck('total', 'attention_status');
-        $archivedChats = Chat::query()->where('attention_status', 'archived');
+        $archivedChats = Chat::query()->where('attention_status', Chat::ATTENTION_ARCHIVED);
         if (! $user->hasPermission('can_view_all_chats')) {
             $archivedChats->where('last_operator_id', $user->id);
         }
@@ -398,15 +398,15 @@ class DashboardMetricsService
             'whatsapp' => (int) ($channels['whatsapp'] ?? 0),
             'webchat' => (int) ($channels['webchat'] ?? 0),
             'bot' => (int) ($attention['bot'] ?? 0),
-            'assigned' => (int) ($attention['assigned'] ?? 0),
-            'pending_assignment' => (int) ($attention['pending_assignment'] ?? 0),
+            'assigned' => (int) ($attention[Chat::ATTENTION_ASSIGNED] ?? 0),
+            'pending_assignment' => (int) ($attention[Chat::ATTENTION_PENDING_ASSIGNMENT] ?? 0),
             'archived' => $archivedChats->count(),
         ];
     }
 
     private function botStatus(User $user, CarbonInterface $start, CarbonInterface $end): array
     {
-        $base = $this->chatQuery($user)->where('status', 'open');
+        $base = $this->chatQuery($user)->where('status', Chat::STATUS_OPEN);
         $total = (clone $base)->count();
         $enabled = (clone $base)->where('bot_enabled', true)->count();
         $visibleChatIds = $this->chatQuery($user)->select('chats.id');

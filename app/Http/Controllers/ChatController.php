@@ -40,7 +40,7 @@ class ChatController extends Controller
         $initialChannelFilters = $defaultChannelFilter === 'all' ? [] : [$defaultChannelFilter];
         $preferredChatId = Chat::query()
             ->where('operator_id', $request->user()?->id)
-            ->where('attention_status', 'assigned')
+            ->where('attention_status', Chat::ATTENTION_ASSIGNED)
             ->orderByDesc(Message::query()
                 ->select('created_at')
                 ->whereColumn('messages.chat_id', 'chats.id')
@@ -147,20 +147,20 @@ class ChatController extends Controller
             $chat = Chat::query()
                 ->whereIn('contact_id', $contactIds)
                 ->where(fn ($query) => $query->where('channel', 'whatsapp')->orWhereNull('channel'))
-                ->orderByRaw("CASE WHEN status = 'open' THEN 0 ELSE 1 END")
+                ->orderByRaw('CASE WHEN status = ? THEN 0 ELSE 1 END', [Chat::STATUS_OPEN])
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->first();
 
-            if ($chat && $chat->status === 'open') {
+            if ($chat && $chat->status === Chat::STATUS_OPEN) {
                 return ['chat' => $chat, 'reused' => true, 'reopened' => false];
             }
 
             if ($chat) {
                 // Archivado: se reabre el mismo chat, asignado a quien lo abre, con el bot desactivado.
                 $chat->fill([
-                    'status' => 'open',
-                    'attention_status' => 'assigned',
+                    'status' => Chat::STATUS_OPEN,
+                    'attention_status' => Chat::ATTENTION_ASSIGNED,
                     'operator_id' => $actor?->id,
                     'last_operator_id' => $actor?->id,
                     'assigned_at' => now(),
@@ -177,8 +177,8 @@ class ChatController extends Controller
                 'contact_id' => $contact->id,
                 'channel' => 'whatsapp',
                 'title' => $contact->name ?: $phone,
-                'status' => 'open',
-                'attention_status' => 'assigned',
+                'status' => Chat::STATUS_OPEN,
+                'attention_status' => Chat::ATTENTION_ASSIGNED,
                 'bot_enabled' => false,
                 'operator_id' => $actor?->id,
                 'last_operator_id' => $actor?->id,
@@ -202,7 +202,7 @@ class ChatController extends Controller
             [
                 'after' => [
                     'operator_id' => $actor?->id,
-                    'attention_status' => 'assigned',
+                    'attention_status' => Chat::ATTENTION_ASSIGNED,
                     'bot_enabled' => false,
                 ],
             ],
@@ -213,8 +213,8 @@ class ChatController extends Controller
             'active' => true,
             'operator_id' => $actor?->id,
             'operator_name' => $actor?->name,
-            'status' => 'open',
-            'attention_status' => 'assigned',
+            'status' => Chat::STATUS_OPEN,
+            'attention_status' => Chat::ATTENTION_ASSIGNED,
             'bot_enabled' => false,
         ]);
         $this->publishBotStatus((int) $chat->id, false);
@@ -321,8 +321,8 @@ class ChatController extends Controller
             && $beforeOperatorId !== null
             && $beforeOperatorId !== (int) $operatorId
             && ($authUser?->hasPermission('can_administer_chats') ?? false)
-            && $chat->status === 'open'
-            && $chat->attention_status === 'assigned';
+            && $chat->status === Chat::STATUS_OPEN
+            && $chat->attention_status === Chat::ATTENTION_ASSIGNED;
 
         if ($data['active']) {
             // Tomar un chat es una acción manual y no depende del horario de atención:
@@ -372,13 +372,13 @@ class ChatController extends Controller
             $chat->operator_id = (int) $operatorId;
             $chat->last_operator_id = (int) $operatorId;
             $chat->assigned_at = now();
-            $chat->attention_status = 'assigned';
+            $chat->attention_status = Chat::ATTENTION_ASSIGNED;
             $chat->bot_enabled = false;
         } else {
             $chat->operator_id = null;
             $chat->assigned_at = null;
-            if ($chat->status === 'open') {
-                $chat->attention_status = 'pending_assignment';
+            if ($chat->status === Chat::STATUS_OPEN) {
+                $chat->attention_status = Chat::ATTENTION_PENDING_ASSIGNMENT;
             }
             $operatorId = null;
             $operatorName = null;
@@ -472,8 +472,8 @@ class ChatController extends Controller
         $chat->operator_id = null;
         $chat->assigned_at = null;
         $chat->last_operator_message_at = null;
-        $chat->status = 'closed';
-        $chat->attention_status = 'archived';
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
         $chat->closed_at = now();
         $chat->closed_by = 'operator';
         $chat->closed_by_user_id = $actorId;
@@ -486,8 +486,8 @@ class ChatController extends Controller
             'bot_enabled' => (bool) $chat->bot_enabled,
             'operator_id' => null,
             'operator_name' => null,
-            'status' => 'closed',
-            'attention_status' => 'archived',
+            'status' => Chat::STATUS_CLOSED,
+            'attention_status' => Chat::ATTENTION_ARCHIVED,
             'bot_node_id' => $chat->bot_node_id,
         ];
 
@@ -508,8 +508,8 @@ class ChatController extends Controller
             'active' => false,
             'operator_id' => null,
             'operator_name' => null,
-            'status' => 'closed',
-            'attention_status' => 'archived',
+            'status' => Chat::STATUS_CLOSED,
+            'attention_status' => Chat::ATTENTION_ARCHIVED,
             'bot_enabled' => true,
         ]);
 
@@ -530,7 +530,7 @@ class ChatController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
-        if ($chat->status === 'closed') {
+        if ($chat->status === Chat::STATUS_CLOSED) {
             return response()->json(['ok' => false, 'message' => 'El chat ya esta archivado.'], 422);
         }
 
@@ -550,8 +550,8 @@ class ChatController extends Controller
         $chat->operator_id = null;
         $chat->assigned_at = null;
         $chat->last_operator_message_at = null;
-        $chat->status = 'closed';
-        $chat->attention_status = 'archived';
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
         $chat->closed_at = now();
         $chat->closed_by = 'admin';
         $chat->closed_by_user_id = $request->user()?->id;
@@ -573,15 +573,15 @@ class ChatController extends Controller
     {
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
-        if ($chat->status !== 'closed') {
+        if ($chat->status !== Chat::STATUS_CLOSED) {
             return response()->json(['ok' => false, 'message' => 'Solo se pueden reabrir chats archivados.'], 422);
         }
 
         $before = $this->adminChatState($chat);
         $chat->operator_id = null;
         $chat->assigned_at = null;
-        $chat->status = 'open';
-        $chat->attention_status = 'pending_assignment';
+        $chat->status = Chat::STATUS_OPEN;
+        $chat->attention_status = Chat::ATTENTION_PENDING_ASSIGNMENT;
         $chat->bot_enabled = false;
         $chat->last_operator_message_at = null;
         $chat->closed_at = null;
@@ -769,19 +769,19 @@ class ChatController extends Controller
 
         if ($statuses === []) {
             // El filtro vacío de la interfaz muestra las bandejas activas, sin Archivados.
-            $query->where('chats.attention_status', '!=', 'archived');
+            $query->where('chats.attention_status', '!=', Chat::ATTENTION_ARCHIVED);
         } else {
             $canViewAll = $user?->hasPermission('can_view_all_chats') ?? false;
             $query->where(function ($statusQuery) use ($statuses, $canViewAll, $user, $archivedScope) {
                 foreach (array_unique($statuses) as $status) {
                     if ($status === 'assigned' && ! $canViewAll) {
                         $statusQuery->orWhere(function ($assignedQuery) use ($user) {
-                            $assignedQuery->where('chats.attention_status', 'assigned')
+                            $assignedQuery->where('chats.attention_status', Chat::ATTENTION_ASSIGNED)
                                 ->where('chats.operator_id', $user?->id);
                         });
                     } elseif ($status === 'archived' && $archivedScope === 'mine' && ! $canViewAll) {
                         $statusQuery->orWhere(function ($archivedQuery) use ($user) {
-                            $archivedQuery->where('chats.attention_status', 'archived')
+                            $archivedQuery->where('chats.attention_status', Chat::ATTENTION_ARCHIVED)
                                 ->where('chats.last_operator_id', $user?->id);
                         });
                     } else {
@@ -794,10 +794,10 @@ class ChatController extends Controller
         if ($operatorId !== null) {
             $query->where(function ($operatorQuery) use ($operatorId) {
                 $operatorQuery->where(function ($assignedQuery) use ($operatorId) {
-                    $assignedQuery->where('chats.attention_status', 'assigned')
+                    $assignedQuery->where('chats.attention_status', Chat::ATTENTION_ASSIGNED)
                         ->where('chats.operator_id', $operatorId);
                 })->orWhere(function ($archivedQuery) use ($operatorId) {
-                    $archivedQuery->where('chats.attention_status', 'archived')
+                    $archivedQuery->where('chats.attention_status', Chat::ATTENTION_ARCHIVED)
                         ->where('chats.last_operator_id', $operatorId);
                 });
             });
@@ -930,10 +930,10 @@ class ChatController extends Controller
             $applyOperatorFilter = function ($query) use ($operatorId) {
                 $query->where(function ($operatorQuery) use ($operatorId) {
                     $operatorQuery->where(function ($assignedQuery) use ($operatorId) {
-                        $assignedQuery->where('attention_status', 'assigned')
+                        $assignedQuery->where('attention_status', Chat::ATTENTION_ASSIGNED)
                             ->where('operator_id', $operatorId);
                     })->orWhere(function ($archivedQuery) use ($operatorId) {
-                        $archivedQuery->where('attention_status', 'archived')
+                        $archivedQuery->where('attention_status', Chat::ATTENTION_ARCHIVED)
                             ->where('last_operator_id', $operatorId);
                     });
                 });
@@ -954,7 +954,7 @@ class ChatController extends Controller
         // "archived" cuenta lo mismo que muestra la lista sin "Mis archivados" (todos los archivados).
         // "archived_mine" cuenta solo los archivados por el usuario, para el filtro "Mis archivados".
         $archivedMine = Chat::query()
-            ->where('attention_status', 'archived')
+            ->where('attention_status', Chat::ATTENTION_ARCHIVED)
             ->where('last_operator_id', $user?->id)
             ->count();
 
@@ -962,12 +962,12 @@ class ChatController extends Controller
             // Bot y pendientes se cuentan para todos los operadores: pueden tomar esos chats.
             'bot' => $operatorId !== null ? 0 : (int) ($statusCounts['bot'] ?? 0),
             'assigned' => $operatorId !== null
-                ? (int) ($statusCounts['assigned'] ?? 0)
+                ? (int) ($statusCounts[Chat::ATTENTION_ASSIGNED] ?? 0)
                 : ($canViewAll
-                    ? (int) ($statusCounts['assigned'] ?? 0)
-                    : Chat::query()->where('attention_status', 'assigned')->where('operator_id', $user?->id)->count()),
-            'pending_assignment' => $operatorId !== null ? 0 : (int) ($statusCounts['pending_assignment'] ?? 0),
-            'archived' => (int) ($statusCounts['archived'] ?? 0),
+                    ? (int) ($statusCounts[Chat::ATTENTION_ASSIGNED] ?? 0)
+                    : Chat::query()->where('attention_status', Chat::ATTENTION_ASSIGNED)->where('operator_id', $user?->id)->count()),
+            'pending_assignment' => $operatorId !== null ? 0 : (int) ($statusCounts[Chat::ATTENTION_PENDING_ASSIGNMENT] ?? 0),
+            'archived' => (int) ($statusCounts[Chat::ATTENTION_ARCHIVED] ?? 0),
             'archived_mine' => $archivedMine,
             'whatsapp' => (int) ($channelCounts?->whatsapp_total ?? 0),
             'webchat' => (int) ($channelCounts?->webchat_total ?? 0),

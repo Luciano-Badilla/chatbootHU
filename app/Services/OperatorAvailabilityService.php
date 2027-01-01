@@ -19,8 +19,8 @@ class OperatorAvailabilityService
         $chats = DB::transaction(function () use ($operator) {
             $chats = Chat::query()
                 ->where('operator_id', $operator->id)
-                ->where('status', 'open')
-                ->where('attention_status', 'assigned')
+                ->where('status', Chat::STATUS_OPEN)
+                ->where('attention_status', Chat::ATTENTION_ASSIGNED)
                 ->lockForUpdate()
                 ->get();
 
@@ -28,7 +28,7 @@ class OperatorAvailabilityService
                 $chat->update([
                     'operator_id' => null,
                     'assigned_at' => null,
-                    'attention_status' => 'pending_assignment',
+                    'attention_status' => Chat::ATTENTION_PENDING_ASSIGNMENT,
                     'bot_enabled' => false,
                 ]);
             }

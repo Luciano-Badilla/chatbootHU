@@ -136,8 +136,8 @@ class OperatorControlController extends Controller
                         'messages' => fn ($query) => $query->select('id', 'chat_id', 'sender', 'status', 'created_at')->latest('id'),
                     ])
                     ->where('operator_id', $operator->id)
-                    ->where('status', 'open')
-                    ->where('attention_status', 'assigned')
+                    ->where('status', Chat::STATUS_OPEN)
+                    ->where('attention_status', Chat::ATTENTION_ASSIGNED)
                     ->orderBy('assigned_at')
                     ->get();
                 $assignedChatIds = $assignedChats->pluck('id');
@@ -184,7 +184,7 @@ class OperatorControlController extends Controller
                     'last_activity_at' => $operator->last_operator_activity_at?->toIso8601String(),
                     'archived_today' => Chat::query()
                         ->where('last_operator_id', $operator->id)
-                        ->where('attention_status', 'archived')
+                        ->where('attention_status', Chat::ATTENTION_ARCHIVED)
                         ->whereDate('closed_at', today())
                         ->count(),
                     'period_metrics' => $periodMetrics,
@@ -195,7 +195,7 @@ class OperatorControlController extends Controller
             ->where('availability', 'available')
             ->sum(fn (array $operator) => max(0, $operator['capacity'] - $operator['assigned_count']));
 
-        $pendingQuery = Chat::query()->where('status', 'open')->where('attention_status', 'pending_assignment');
+        $pendingQuery = Chat::query()->where('status', Chat::STATUS_OPEN)->where('attention_status', Chat::ATTENTION_PENDING_ASSIGNMENT);
         $oldestPendingAt = (clone $pendingQuery)->min('updated_at');
 
         return [
@@ -306,7 +306,7 @@ class OperatorControlController extends Controller
             ->where('last_operator_id', $operator->id)
             ->where('closed_at', '>=', $from)
             ->where('closed_at', '<=', $to && $to->lt(now()) ? $to : now())
-            ->where('attention_status', 'archived')
+            ->where('attention_status', Chat::ATTENTION_ARCHIVED)
             ->orderByDesc('closed_at')
             ->get();
     }
@@ -481,7 +481,7 @@ class OperatorControlController extends Controller
                 : 'Intervención administrativa: reasignó el chat a un operador.')
             : null);
 
-        if ($chat->status !== 'open') {
+        if ($chat->status !== Chat::STATUS_OPEN) {
             return response()->json(['ok' => false, 'message' => 'Solo se pueden reasignar chats abiertos.'], 422);
         }
 
@@ -496,11 +496,11 @@ class OperatorControlController extends Controller
             $chat->update([
                 'operator_id' => null,
                 'assigned_at' => null,
-                'attention_status' => 'pending_assignment',
+                'attention_status' => Chat::ATTENTION_PENDING_ASSIGNMENT,
                 'bot_enabled' => false,
             ]);
             $chat = $this->chatAssignmentService->assignPending($chat);
-            $assigned = $chat->attention_status === 'assigned';
+            $assigned = $chat->attention_status === Chat::ATTENTION_ASSIGNED;
             $this->auditService->recordChatAction('operator_auto_reassigned', $assigned ? 'Reasigno el chat automáticamente' : 'Dejo el chat pendiente de asignación automática', $chat, $request->user(), [
                 'before' => $before,
                 'after' => ['operator_id' => $chat->operator_id, 'attention_status' => $chat->attention_status],
@@ -529,7 +529,7 @@ class OperatorControlController extends Controller
             return response()->json(['ok' => false, 'message' => 'El usuario seleccionado no es un operador activo.'], 422);
         }
 
-        $activeChats = Chat::query()->where('operator_id', $operator->id)->where('status', 'open')->where('attention_status', 'assigned')->count();
+        $activeChats = Chat::query()->where('operator_id', $operator->id)->where('status', Chat::STATUS_OPEN)->where('attention_status', Chat::ATTENTION_ASSIGNED)->count();
         $maxAssignedChats = max(1, (int) (SystemSetting::query()->where('key', 'operators.max_assigned_chats')->value('value') ?? 5));
         if ($activeChats >= $maxAssignedChats) {
             return response()->json(['ok' => false, 'message' => 'El operador ya alcanzó su capacidad máxima.'], 422);
@@ -539,7 +539,7 @@ class OperatorControlController extends Controller
             'operator_id' => $operator->id,
             'last_operator_id' => $operator->id,
             'assigned_at' => now(),
-            'attention_status' => 'assigned',
+            'attention_status' => Chat::ATTENTION_ASSIGNED,
             'bot_enabled' => false,
         ]);
         if ((int) ($before['operator_id'] ?? 0) !== (int) $operator->id) {
@@ -550,7 +550,7 @@ class OperatorControlController extends Controller
         }
         $this->auditService->recordChatAction('operator_reassigned', 'Reasigno el chat a '.$operator->name, $chat, $request->user(), [
             'before' => $before,
-            'after' => ['operator_id' => $operator->id, 'operator_name' => $operator->name, 'attention_status' => 'assigned'],
+            'after' => ['operator_id' => $operator->id, 'operator_name' => $operator->name, 'attention_status' => Chat::ATTENTION_ASSIGNED],
             'meta' => ['reason' => $auditReason],
         ]);
         $this->publishControlUpdate(['type' => 'reassignment', 'chat_id' => $chat->id, 'operator_id' => $operator->id]);
@@ -574,7 +574,7 @@ class OperatorControlController extends Controller
         }
 
         $chatId = $data['chat_id'] ?? null;
-        if ($chatId && ! Chat::query()->whereKey($chatId)->where('operator_id', $user->id)->where('status', 'open')->where('attention_status', 'assigned')->exists()) {
+        if ($chatId && ! Chat::query()->whereKey($chatId)->where('operator_id', $user->id)->where('status', Chat::STATUS_OPEN)->where('attention_status', Chat::ATTENTION_ASSIGNED)->exists()) {
             return response()->json(['ok' => false, 'message' => 'El chat no está asignado al operador.'], 422);
         }
 
@@ -627,7 +627,7 @@ class OperatorControlController extends Controller
             $mqtt->connect();
             $mqtt->publish("operator/chat/{$chat->id}", json_encode([
                 'chat_id' => (int) $chat->id,
-                'active' => $chat->attention_status === 'assigned' && (bool) $chat->operator_id,
+                'active' => $chat->attention_status === Chat::ATTENTION_ASSIGNED && (bool) $chat->operator_id,
                 'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
                 'operator_name' => $chat->operator?->name,
                 'bot_enabled' => (bool) $chat->bot_enabled,

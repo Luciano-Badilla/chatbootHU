@@ -26,16 +26,16 @@ class ExpireInactiveBotChats extends Command
             ->whereNotNull('bot_flow_id')
             ->where('bot_enabled', true)
             ->whereNull('operator_id')
-            ->where('status', 'open')
+            ->where('status', Chat::STATUS_OPEN)
             ->where(function ($query) {
-                $query->whereNull('attention_status')->orWhere('attention_status', 'bot');
+                $query->whereNull('attention_status')->orWhere('attention_status', Chat::ATTENTION_BOT);
             });
         $operatorChats = Chat::query()
             ->with(['contact', 'operator', 'lastOperator'])
             ->whereNotNull('last_operator_message_at')
             ->where('last_operator_message_at', '<=', $cutoff)
-            ->where('status', 'open')
-            ->where('attention_status', 'assigned')
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_ASSIGNED)
             ->whereNotNull('operator_id');
         // Chats esperando operador: se archivan si el último mensaje fue del operador y se
         // avisa al paciente cuando el último fue suyo y no hay operadores disponibles.

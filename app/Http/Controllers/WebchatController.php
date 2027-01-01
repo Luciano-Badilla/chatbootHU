@@ -151,8 +151,8 @@ class WebchatController extends Controller
             'webchat_last_seen_at' => now(),
             'bot_flow_id' => $flow->id,
             'bot_node_id' => $flow->start_node_id,
-            'status' => 'open',
-            'attention_status' => 'bot',
+            'status' => Chat::STATUS_OPEN,
+            'attention_status' => Chat::ATTENTION_BOT,
             'bot_enabled' => true,
             'bot_state' => [],
             'last_user_message_at' => now(),
@@ -187,7 +187,7 @@ class WebchatController extends Controller
         $info = $this->reprogramInfo($data['referral_token'] ?? null);
 
         $alreadyDerived = $chat->tag === 'reprogramacion'
-            && $chat->status === 'open'
+            && $chat->status === Chat::STATUS_OPEN
             && ! $chat->bot_enabled;
 
         if (! $alreadyDerived && $this->operatorsReachable($settings)) {
@@ -241,7 +241,7 @@ class WebchatController extends Controller
         $chat = $this->requireChat($request, $data['resume_token']);
 
         $shouldRestart = (bool) ($data['force_restart'] ?? false)
-            || $chat->status === 'closed'
+            || $chat->status === Chat::STATUS_CLOSED
             || ! $chat->bot_enabled;
         if ($shouldRestart) {
             $settings = $this->settings();
@@ -252,8 +252,8 @@ class WebchatController extends Controller
             }
 
             $chat->update([
-                'status' => 'open',
-                'attention_status' => 'bot',
+                'status' => Chat::STATUS_OPEN,
+                'attention_status' => Chat::ATTENTION_BOT,
                 'bot_enabled' => true,
                 'operator_id' => null,
                 'assigned_at' => null,

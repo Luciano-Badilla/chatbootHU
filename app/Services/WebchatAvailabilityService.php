@@ -74,8 +74,8 @@ class WebchatAvailabilityService
 
             $activeChatsByOperator = Chat::query()
                 ->selectRaw('operator_id, COUNT(*) as active_chat_count')
-                ->where('status', 'open')
-                ->where('attention_status', 'assigned')
+                ->where('status', Chat::STATUS_OPEN)
+                ->where('attention_status', Chat::ATTENTION_ASSIGNED)
                 ->whereIn('operator_id', $operators->pluck('id'))
                 ->groupBy('operator_id')
                 ->pluck('active_chat_count', 'operator_id');

@@ -24,12 +24,12 @@ class ChatAssignmentService
         $assigned = 0;
 
         Chat::query()
-            ->where('status', 'open')
-            ->where('attention_status', 'pending_assignment')
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_PENDING_ASSIGNMENT)
             ->orderBy('updated_at')
             ->cursor()
             ->each(function (Chat $chat) use (&$assigned) {
-                if ($this->assignPending($chat)->attention_status === 'assigned') {
+                if ($this->assignPending($chat)->attention_status === Chat::ATTENTION_ASSIGNED) {
                     $assigned++;
                 }
             });
@@ -43,7 +43,7 @@ class ChatAssignmentService
         $result = DB::transaction(function () use ($chat) {
             $chat = Chat::query()->lockForUpdate()->findOrFail($chat->id);
 
-            if ($chat->status !== 'open' || $chat->attention_status !== 'pending_assignment') {
+            if ($chat->status !== Chat::STATUS_OPEN || $chat->attention_status !== Chat::ATTENTION_PENDING_ASSIGNMENT) {
                 return ['chat' => $chat, 'assignment' => null];
             }
 
@@ -64,8 +64,8 @@ class ChatAssignmentService
                 ->filter(fn (User $user) => $user->canHandleChats())
                 ->map(function (User $user) {
                     $user->active_chat_count = Chat::query()
-                        ->where('status', 'open')
-                        ->where('attention_status', 'assigned')
+                        ->where('status', Chat::STATUS_OPEN)
+                        ->where('attention_status', Chat::ATTENTION_ASSIGNED)
                         ->where('operator_id', $user->id)
                         ->count();
 
@@ -121,7 +121,7 @@ class ChatAssignmentService
             $chat->operator_id = $operator->id;
             $chat->last_operator_id = $operator->id;
             $chat->assigned_at = now();
-            $chat->attention_status = 'assigned';
+            $chat->attention_status = Chat::ATTENTION_ASSIGNED;
             $chat->save();
 
             return ['chat' => $chat->load('operator'), 'assignment' => [

@@ -131,8 +131,8 @@ class SendWebPushNotification implements ShouldQueue
 
         if (
             ! $chat->operator_id
-            || $chat->status !== 'open'
-            || $chat->attention_status !== 'assigned'
+            || $chat->status !== Chat::STATUS_OPEN
+            || $chat->attention_status !== Chat::ATTENTION_ASSIGNED
         ) {
             return collect();
         }

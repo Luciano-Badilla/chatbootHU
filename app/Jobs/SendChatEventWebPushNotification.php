@@ -45,8 +45,8 @@ class SendChatEventWebPushNotification implements ShouldQueue
         if ($this->eventType === 'operator_assigned') {
             if (
                 ! $this->operatorId
-                || $chat->status !== 'open'
-                || $chat->attention_status !== 'assigned'
+                || $chat->status !== Chat::STATUS_OPEN
+                || $chat->attention_status !== Chat::ATTENTION_ASSIGNED
                 || (int) $chat->operator_id !== $this->operatorId
             ) {
                 return;
@@ -66,8 +66,8 @@ class SendChatEventWebPushNotification implements ShouldQueue
         } elseif ($this->eventType === 'webchat_operator_joined' && $chat->channel === 'webchat') {
             if (
                 ! $this->operatorId
-                || $chat->status !== 'open'
-                || $chat->attention_status !== 'assigned'
+                || $chat->status !== Chat::STATUS_OPEN
+                || $chat->attention_status !== Chat::ATTENTION_ASSIGNED
                 || (int) $chat->operator_id !== $this->operatorId
             ) {
                 return;

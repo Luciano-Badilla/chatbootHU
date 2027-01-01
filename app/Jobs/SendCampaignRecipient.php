@@ -138,15 +138,15 @@ class SendCampaignRecipient implements ShouldQueue
             ]);
 
             $chat = Chat::query()->firstOrCreate(
-                ['contact_id' => $contact->id, 'status' => 'open'],
+                ['contact_id' => $contact->id, 'status' => Chat::STATUS_OPEN],
                 [
                     'title' => $contact->name ?: $recipient->phone,
-                    'attention_status' => 'bot',
+                    'attention_status' => Chat::ATTENTION_BOT,
                     'bot_enabled' => true,
                 ],
             );
 
-            $shouldArchiveChat = $chat->attention_status === 'bot'
+            $shouldArchiveChat = $chat->attention_status === Chat::ATTENTION_BOT
                 && $chat->operator_id === null
                 && $chat->bot_enabled;
 
@@ -173,8 +173,8 @@ class SendCampaignRecipient implements ShouldQueue
             ]);
 
             if ($shouldArchiveChat) {
-                $chat->status = 'closed';
-                $chat->attention_status = 'archived';
+                $chat->status = Chat::STATUS_CLOSED;
+                $chat->attention_status = Chat::ATTENTION_ARCHIVED;
                 $chat->closed_at = now();
                 $chat->closed_by = 'campaign';
                 $chat->closed_by_user_id = null;
@@ -229,8 +229,8 @@ class SendCampaignRecipient implements ShouldQueue
                 'active' => false,
                 'operator_id' => null,
                 'operator_name' => null,
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'bot_enabled' => (bool) $chat->bot_enabled,
                 'assigned_at' => null,
                 'closed_at' => $chat->closed_at?->toIso8601String(),

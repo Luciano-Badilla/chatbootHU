@@ -40,11 +40,11 @@ class BotInactivityService
             return false;
         }
 
-        if ($chat->status !== 'open'
-            || $chat->attention_status === 'archived'
+        if ($chat->status !== Chat::STATUS_OPEN
+            || $chat->attention_status === Chat::ATTENTION_ARCHIVED
             || $chat->operator_id !== null
             || ! $chat->bot_enabled
-            || ! in_array($chat->attention_status, [null, 'bot'], true)) {
+            || ! in_array($chat->attention_status, [null, Chat::ATTENTION_BOT], true)) {
             return false;
         }
 
@@ -68,16 +68,16 @@ class BotInactivityService
         $previousOperatorId = $chat->operator_id;
         $claimed = Chat::query()
             ->whereKey($chat->id)
-            ->where('status', 'open')
+            ->where('status', Chat::STATUS_OPEN)
             ->whereNull('operator_id')
             ->where('bot_enabled', true)
             ->where(function ($query) {
-                $query->whereNull('attention_status')->orWhere('attention_status', 'bot');
+                $query->whereNull('attention_status')->orWhere('attention_status', Chat::ATTENTION_BOT);
             })
             ->where('last_user_message_at', '<=', now()->subMinutes($this->inactivityTimeoutMinutes()))
             ->update([
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'closed_at' => now(),
                 'closed_by' => 'system',
                 'closed_by_user_id' => null,
@@ -94,8 +94,8 @@ class BotInactivityService
         $chat->last_operator_message_at = null;
         $chat->operator_id = null;
         $chat->assigned_at = null;
-        $chat->status = 'closed';
-        $chat->attention_status = 'archived';
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
         $chat->closed_at = now();
         $chat->closed_by = 'system';
         $chat->closed_by_user_id = null;
@@ -140,8 +140,8 @@ class BotInactivityService
                 ],
                 'after' => [
                     'operator_id' => null,
-                    'status' => 'closed',
-                    'attention_status' => 'archived',
+                    'status' => Chat::STATUS_CLOSED,
+                    'attention_status' => Chat::ATTENTION_ARCHIVED,
                     'bot_enabled' => (bool) $chat->bot_enabled,
                     'bot_node_id' => $chat->bot_node_id,
                 ],
@@ -165,8 +165,8 @@ class BotInactivityService
     {
         $chat->refresh();
 
-        if ($chat->status !== 'open'
-            || $chat->attention_status !== 'assigned'
+        if ($chat->status !== Chat::STATUS_OPEN
+            || $chat->attention_status !== Chat::ATTENTION_ASSIGNED
             || $chat->operator_id === null
             || ! $chat->last_operator_message_at
             || $chat->last_operator_message_at->gt(now()->subMinutes($this->inactivityTimeoutMinutes()))) {
@@ -187,8 +187,8 @@ class BotInactivityService
             : null;
         $claimed = Chat::query()
             ->whereKey($chat->id)
-            ->where('status', 'open')
-            ->where('attention_status', 'assigned')
+            ->where('status', Chat::STATUS_OPEN)
+            ->where('attention_status', Chat::ATTENTION_ASSIGNED)
             ->where('operator_id', $previousOperatorId)
             ->where('last_operator_message_at', '<=', now()->subMinutes($this->inactivityTimeoutMinutes()))
             ->update([
@@ -196,8 +196,8 @@ class BotInactivityService
                 'last_operator_message_at' => null,
                 'operator_id' => null,
                 'assigned_at' => null,
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'closed_at' => now(),
                 'closed_by' => 'system',
                 'closed_by_user_id' => null,
@@ -218,8 +218,8 @@ class BotInactivityService
         $chat->last_operator_message_at = null;
         $chat->operator_id = null;
         $chat->assigned_at = null;
-        $chat->status = 'closed';
-        $chat->attention_status = 'archived';
+        $chat->status = Chat::STATUS_CLOSED;
+        $chat->attention_status = Chat::ATTENTION_ARCHIVED;
         $chat->closed_at = now();
         $chat->closed_by = 'system';
         $chat->closed_by_user_id = null;
@@ -255,15 +255,15 @@ class BotInactivityService
                 'before' => [
                     'operator_id' => (int) $previousOperatorId,
                     'operator_name' => $operatorName,
-                    'status' => 'open',
-                    'attention_status' => 'assigned',
+                    'status' => Chat::STATUS_OPEN,
+                    'attention_status' => Chat::ATTENTION_ASSIGNED,
                     'bot_enabled' => $botWasEnabled,
                 ],
                 'after' => [
                     'operator_id' => null,
                     'last_operator_id' => (int) $previousOperatorId,
-                    'status' => 'closed',
-                    'attention_status' => 'archived',
+                    'status' => Chat::STATUS_CLOSED,
+                    'attention_status' => Chat::ATTENTION_ARCHIVED,
                     'bot_enabled' => (bool) $chat->bot_enabled,
                     'bot_node_id' => $chat->bot_node_id,
                 ],
@@ -304,8 +304,8 @@ class BotInactivityService
                 'active' => false,
                 'operator_id' => null,
                 'operator_name' => null,
-                'status' => 'closed',
-                'attention_status' => 'archived',
+                'status' => Chat::STATUS_CLOSED,
+                'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'bot_enabled' => (bool) $chat->bot_enabled,
                 'assigned_at' => null,
                 'closed_at' => $chat->closed_at?->toIso8601String(),
@@ -376,10 +376,10 @@ class BotInactivityService
 
     public function shouldResetByTimeout(Chat $chat, ?BotFlow $flow = null): bool
     {
-        if ($chat->status !== 'open'
+        if ($chat->status !== Chat::STATUS_OPEN
             || $chat->operator_id !== null
             || ! $chat->bot_enabled
-            || ! in_array($chat->attention_status, [null, 'bot'], true)) {
+            || ! in_array($chat->attention_status, [null, Chat::ATTENTION_BOT], true)) {
             return false;
         }
 
