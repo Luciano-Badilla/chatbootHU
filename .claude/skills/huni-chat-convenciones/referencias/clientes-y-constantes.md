@@ -31,7 +31,7 @@ Todavía hay muchos lugares del código con estos valores escritos a mano (por e
 | Servicio | Estado |
 |---|---|
 | Publicar por MQTT | **Pendiente (punto 2 del plan).** Hoy hay ~29 `new MqttClient` repartidos en 7 archivos. Cuando exista `MqttPublisher`, usarlo siempre. |
-| API de WhatsApp (Graph API) | **Pendiente (punto 3 del plan).** Hoy se arma a mano en 5 archivos. Cuando exista `WhatsAppCloudClient`, usarlo siempre. |
+| API de WhatsApp (Graph API) | `App\Services\WhatsAppCloudClient` (`sendMessage`, `uploadMedia`, `mediaInfo`, `downloadMedia`, `templatesPage`). Usarlo siempre; no armar URLs de `graph.facebook.com` a mano. |
 | Alephoo / API de personas | **Pendiente (punto 6 del plan).** Hoy está dentro de `WhatsAppController`. |
 | Enviar un texto del sistema al paciente (Webchat o WhatsApp) | `BotInactivityService::sendSystemText()` (privado). Para uso externo habrá que extraerlo. |
 

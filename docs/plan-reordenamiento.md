@@ -25,7 +25,7 @@ Leyenda: ✅ corregido · 🔄 en curso · ⏳ pendiente
 | 4 | Campos en Configuración para el aviso de falta de operadores (texto y minutos) | Bajo | ✅ 31/12/2026 |
 | 5 | Punto 5: capa común del frontend (`lib/api.ts` y `lib/format.ts`) | Bajo | ✅ 31/12/2026 (tandas 1, 2, 3, 4a, 4b, 4c y 4d) |
 | 6 | Reemplazar los literales de estado (`'pending_assignment'`, `'archived'`, `'assigned'`) por constantes | Bajo a medio | ✅ 31/12/2026 (`fb58d2e`) |
-| 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | 🔄 tanda 1 hecha (`abcf6f8`); falta `WhatsAppController` |
+| 7 | Punto 3: cliente único de WhatsApp (Graph API) | Medio | ✅ 31/12/2026 (`abcf6f8` y tanda 2) |
 | 8 | Punto 2: publicador MQTT único | Medio | ⏳ |
 | 9 | Punto 7: partir los componentes gigantes del frontend | Medio | ⏳ |
 | 10 | Duplicados en `BotInactivityService` (los dos bloques de archivado) | Medio | ⏳ |
@@ -83,3 +83,5 @@ Leyenda: ✅ corregido · 🔄 en curso · ⏳ pendiente
 **6 (cierre).** 155 literales de estado reemplazados por constantes de `Chat` en 14 archivos (`fb58d2e`), con `ATTENTION_BOT` y `ATTENTION_ASSIGNED` nuevas. Probado con navegador (contadores, filtros, Dashboard, Control de operadores y ciclo de vida de un chat de prueba) sin diferencias con la base. Quedan como texto a propósito: las claves de salida de la API (`ChatController` y `DashboardMetricsService`), los nombres de filtro que consume el frontend y los textos equivalentes en el frontend (TypeScript no puede importar constantes de PHP).
 
 **7 (tanda 1).** Nuevo `WhatsAppCloudClient` (token, phone id, WABA y versión: Configuración primero, `.env` de respaldo; métodos `sendMessage`, `uploadMedia`, `mediaInfo`, `downloadMedia`, `templatesPage`). Migrados `BotInactivityService`, `WhatsAppTemplateMessageService` y `WhatsAppTemplateSyncService`; probado a mano con WhatsApp, sin errores en el log. Hoy no hay versión, token ni phone id guardados en Configuración: todo sale del `.env` (`v22.0`). **Falta la tanda 2:** ~17 llamadas en `WhatsAppController` (envíos del operador y del bot, subida y descarga de archivos).
+
+**7 (tanda 2, cierre).** `WhatsAppController` usa el cliente único en sus 16 llamadas (12 envíos, 2 subidas, datos y descarga de media); se borraron los helpers de token y phone id y un `Log::info` de depuración. `downloadMedia` no manda `Accept: application/json` (es un archivo binario). Probado a mano por el usuario: envíos del operador, recepción de archivos y flujos del bot, sin errores en el log. Queda fuera el ping de conectividad a `graph.facebook.com` de `RecoverUnansweredBotChats`.
