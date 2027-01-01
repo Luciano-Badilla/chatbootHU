@@ -15,4 +15,16 @@ return [
 
     'host' => env('MQTT_HOST') ?: env('VITE_MOSQUITTO_HOST'),
 
+    /*
+    | Puerto y tiempos de espera (segundos) al publicar. Son cortos a propósito:
+    | los avisos en tiempo real nunca deben demorar la respuesta al usuario si
+    | el broker está caído.
+    */
+
+    'port' => 1883,
+
+    'connect_timeout' => 1,
+
+    'socket_timeout' => 1,
+
 ];

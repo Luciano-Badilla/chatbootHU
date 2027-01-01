@@ -9,6 +9,7 @@ use App\Models\Message;
 use App\Models\SystemSetting;
 use App\Models\WebchatReferral;
 use App\Models\WebPushSubscription;
+use App\Services\MqttPublisher;
 use App\Services\WebchatAvailabilityService;
 use App\Services\WebchatFlowResolver;
 use Illuminate\Http\Request;
@@ -16,14 +17,13 @@ use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Inertia\Inertia;
-use PhpMqtt\Client\ConnectionSettings;
-use PhpMqtt\Client\MqttClient;
 
 class WebchatController extends Controller
 {
     public function __construct(
         private readonly WebchatAvailabilityService $availabilityService,
         private readonly WebchatFlowResolver $flowResolver,
+        private readonly MqttPublisher $mqttPublisher,
     ) {
     }
 
@@ -471,25 +471,12 @@ class WebchatController extends Controller
 
     private function publishRestartedChatStatus(Chat $chat): void
     {
-        $host = config('mqtt.host');
-        if (! $host) {
-            Log::warning('MQTT host not configured for webchat restart status.', ['chat_id' => $chat->id]);
-
-            return;
-        }
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_webchat_restart_'.uniqid());
-            $settings = (new ConnectionSettings())
-                ->setConnectTimeout(2)
-                ->setSocketTimeout(2);
-            $mqtt->connect($settings);
-
-            $mqtt->publish("status_bot/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publishMany([
+            ["status_bot/chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'status' => $chat->bot_enabled ? 'enabled' : 'disabled',
-            ]), 0);
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+            ]],
+            ["operator/chat/{$chat->id}", [
                 'chat_id' => (int) $chat->id,
                 'active' => false,
                 'operator_id' => null,
@@ -504,13 +491,8 @@ class WebchatController extends Controller
                 'bot_node_id' => $chat->bot_node_id ? (int) $chat->bot_node_id : null,
                 'bot_step' => $chat->bot_step,
                 'bot_state' => $chat->bot_state,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::warning('MQTT Error (webchat restart status): '.$e->getMessage(), [
-                'chat_id' => $chat->id,
-            ]);
-        }
+            ]],
+        ], 'webchat restart status', ['chat_id' => $chat->id]);
     }
 
     private function settings(): array

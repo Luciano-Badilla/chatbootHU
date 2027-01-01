@@ -6,11 +6,10 @@ use App\Models\BotFlow;
 use App\Models\Chat;
 use App\Models\Message;
 use App\Models\SystemSetting;
+use App\Services\MqttPublisher;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
-use PhpMqtt\Client\ConnectionSettings;
-use PhpMqtt\Client\MqttClient;
 
 class BotInactivityService
 {
@@ -29,6 +28,7 @@ class BotInactivityService
         private readonly AuditService $auditService,
         private readonly ChatAssignmentService $chatAssignmentService,
         private readonly WebchatFlowResolver $webchatFlowResolver,
+        private readonly MqttPublisher $mqttPublisher,
         private readonly WhatsAppCloudClient $whatsAppClient,
     ) {}
 
@@ -287,19 +287,10 @@ class BotInactivityService
 
     private function publishArchivedChatStatus(Chat $chat): void
     {
-        $host = config('mqtt.host');
-        if (!$host) {
-            Log::warning('MQTT host not configured for inactivity archive.', ['chat_id' => $chat->id]);
-            return;
-        }
+        $chatId = (int) $chat->id;
 
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_inactivity_archive_'.uniqid());
-            $settings = (new ConnectionSettings())->setConnectTimeout(2)->setSocketTimeout(2);
-            $mqtt->connect($settings);
-            $chatId = (int) $chat->id;
-
-            $mqtt->publish('operator/chat/'.$chatId, json_encode([
+        $this->mqttPublisher->publishMany([
+            ['operator/chat/'.$chatId, json_encode([
                 'chat_id' => $chatId,
                 'active' => false,
                 'operator_id' => null,
@@ -312,19 +303,13 @@ class BotInactivityService
                 'closed_by' => 'system',
                 'last_operator_id' => $chat->last_operator_id ? (int) $chat->last_operator_id : null,
                 'last_operator_name' => $chat->lastOperator?->name,
-            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 0);
-            $mqtt->publish('status_bot/chat/'.$chatId, json_encode([
+            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)],
+            ['status_bot/chat/'.$chatId, [
                 'chat_id' => $chatId,
                 'status' => $chat->bot_enabled ? 'enabled' : 'disabled',
                 'reset' => (bool) $chat->bot_enabled,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::warning('MQTT error al archivar chat por inactividad.', [
-                'chat_id' => $chat->id,
-                'error' => $e->getMessage(),
-            ]);
-        }
+            ]],
+        ], 'inactivity archive', ['chat_id' => $chat->id]);
     }
 
     public function inactivityTimeoutMinutes(): int
@@ -667,23 +652,14 @@ class BotInactivityService
             'whatsapp_message_id' => $response->json()['messages'][0]['id'] ?? null,
         ]);
 
-        try {
-            $host = config('mqtt.host');
-            if (! $host) {
-                throw new \RuntimeException('MQTT host not configured.');
-            }
-
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_send_inactivity_' . uniqid());
-            $mqtt->connect((new ConnectionSettings())->setConnectTimeout(1)->setSocketTimeout(1));
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany([
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'lastMessage' => $messageBody,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -695,12 +671,8 @@ class BotInactivityService
                 'media_url' => null,
                 'media_name' => null,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendWhatsAppText inactivity): ' . $e->getMessage());
-        }
+            ]],
+        ], 'sendWhatsAppText inactivity');
 
         return $message;
     }

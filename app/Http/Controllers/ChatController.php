@@ -12,12 +12,11 @@ use App\Models\User;
 use App\Services\AuditService;
 use App\Services\BotInactivityService;
 use App\Services\ChatAssignmentService;
+use App\Services\MqttPublisher;
 use App\Support\WhatsAppPhone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
-use PhpMqtt\Client\MqttClient;
 
 class ChatController extends Controller
 {
@@ -25,6 +24,7 @@ class ChatController extends Controller
         private readonly AuditService $auditService,
         private readonly BotInactivityService $botInactivityService,
         private readonly ChatAssignmentService $chatAssignmentService,
+        private readonly MqttPublisher $mqttPublisher,
     ) {}
 
     public function index(Request $request)
@@ -976,21 +976,7 @@ class ChatController extends Controller
 
     private function publishOperatorStatus(int $chatId, array $payload): void
     {
-        $host = config('mqtt.host');
-        if (! $host) {
-            Log::warning('MQTT host not configured for operator status publish.');
-
-            return;
-        }
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_operator_'.uniqid());
-            $mqtt->connect();
-            $mqtt->publish("operator/chat/{$chatId}", json_encode($payload), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (operator status): '.$e->getMessage());
-        }
+        $this->mqttPublisher->publish("operator/chat/{$chatId}", $payload, 'operator status');
     }
 
     private function adminChatState(Chat $chat): array
@@ -1015,23 +1001,9 @@ class ChatController extends Controller
 
     private function publishBotStatus(int $chatId, bool $enabled): void
     {
-        $host = config('mqtt.host');
-        if (! $host) {
-            Log::warning('MQTT host not configured for bot status publish.');
-
-            return;
-        }
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_status_bot_'.uniqid());
-            $mqtt->connect();
-            $mqtt->publish("status_bot/chat/{$chatId}", json_encode([
+        $this->mqttPublisher->publish("status_bot/chat/{$chatId}", [
                 'chat_id' => $chatId,
                 'status' => $enabled ? 'enabled' : 'disabled',
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (bot status): '.$e->getMessage());
-        }
+            ], 'bot status');
     }
 }

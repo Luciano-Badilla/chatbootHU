@@ -7,6 +7,7 @@ use App\Models\Chat;
 use App\Models\Contact;
 use App\Models\Message;
 use App\Services\CampaignMetricsService;
+use App\Services\MqttPublisher;
 use App\Services\WhatsAppTemplateMessageService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -14,10 +15,7 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use PhpMqtt\Client\ConnectionSettings;
-use PhpMqtt\Client\MqttClient;
 use Throwable;
 
 class SendCampaignRecipient implements ShouldQueue
@@ -213,18 +211,7 @@ class SendCampaignRecipient implements ShouldQueue
             return;
         }
 
-        $host = config('mqtt.host');
-        if (! $host) {
-            return;
-        }
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_campaign_archive_'.uniqid());
-            $settings = (new ConnectionSettings())
-                ->setConnectTimeout(2)
-                ->setSocketTimeout(2);
-            $mqtt->connect($settings);
-            $mqtt->publish('operator/chat/'.$chat->id, json_encode([
+        app(MqttPublisher::class)->publish('operator/chat/'.$chat->id, json_encode([
                 'chat_id' => (int) $chat->id,
                 'active' => false,
                 'operator_id' => null,
@@ -235,13 +222,6 @@ class SendCampaignRecipient implements ShouldQueue
                 'assigned_at' => null,
                 'closed_at' => $chat->closed_at?->toIso8601String(),
                 'closed_by' => 'campaign',
-            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 0);
-            $mqtt->disconnect();
-        } catch (Throwable $exception) {
-            Log::warning('No se pudo publicar el archivado automático del chat de campaña.', [
-                'chat_id' => $chat->id,
-                'error' => $exception->getMessage(),
-            ]);
-        }
+            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 'campaign archive', ['chat_id' => $chat->id]);
     }
 }

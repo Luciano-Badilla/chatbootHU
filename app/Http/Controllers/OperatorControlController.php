@@ -9,12 +9,11 @@ use App\Models\SystemSetting;
 use App\Models\User;
 use App\Services\AuditService;
 use App\Services\ChatAssignmentService;
+use App\Services\MqttPublisher;
 use App\Services\OperatorAvailabilityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
-use PhpMqtt\Client\MqttClient;
 use Spatie\Activitylog\Models\Activity;
 
 class OperatorControlController extends Controller
@@ -26,6 +25,7 @@ class OperatorControlController extends Controller
         private readonly AuditService $auditService,
         private readonly ChatAssignmentService $chatAssignmentService,
         private readonly OperatorAvailabilityService $operatorAvailabilityService,
+        private readonly MqttPublisher $mqttPublisher,
     )
     {
     }
@@ -604,28 +604,12 @@ class OperatorControlController extends Controller
 
     private function publishControlUpdate(array $payload): void
     {
-        $host = config('mqtt.host');
-        if (! $host) return;
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_operator_control_'.uniqid());
-            $mqtt->connect();
-            $mqtt->publish('operator-control/update', json_encode($payload), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $exception) {
-            Log::warning('MQTT Error (operator control): '.$exception->getMessage());
-        }
+        $this->mqttPublisher->publish('operator-control/update', $payload, 'operator control');
     }
 
     private function publishChatUpdate(Chat $chat): void
     {
-        $host = config('mqtt.host');
-        if (! $host) return;
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_operator_chat_'.uniqid());
-            $mqtt->connect();
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publish("operator/chat/{$chat->id}", [
                 'chat_id' => (int) $chat->id,
                 'active' => $chat->attention_status === Chat::ATTENTION_ASSIGNED && (bool) $chat->operator_id,
                 'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
@@ -633,10 +617,6 @@ class OperatorControlController extends Controller
                 'bot_enabled' => (bool) $chat->bot_enabled,
                 'status' => $chat->status,
                 'attention_status' => $chat->attention_status,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $exception) {
-            Log::warning('MQTT Error (operator chat update): '.$exception->getMessage());
-        }
+            ], 'operator chat update');
     }
 }

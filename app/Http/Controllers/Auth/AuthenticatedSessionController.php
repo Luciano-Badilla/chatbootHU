@@ -6,21 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Providers\RouteServiceProvider;
 use App\Services\AuditService;
+use App\Services\MqttPublisher;
 use App\Services\OperatorAvailabilityService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
-use PhpMqtt\Client\MqttClient;
 
 class AuthenticatedSessionController extends Controller
 {
     public function __construct(
         private readonly AuditService $auditService,
         private readonly OperatorAvailabilityService $operatorAvailabilityService,
+        private readonly MqttPublisher $mqttPublisher,
     ) {}
 
     /**
@@ -111,16 +111,6 @@ class AuthenticatedSessionController extends Controller
 
     private function publishOperatorControlUpdate(array $payload): void
     {
-        $host = config('mqtt.host');
-        if (! $host) return;
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_operator_session_'.uniqid());
-            $mqtt->connect();
-            $mqtt->publish('operator-control/update', json_encode($payload), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $exception) {
-            Log::warning('MQTT Error (operator session): '.$exception->getMessage());
-        }
+        $this->mqttPublisher->publish('operator-control/update', $payload, 'operator session');
     }
 }
