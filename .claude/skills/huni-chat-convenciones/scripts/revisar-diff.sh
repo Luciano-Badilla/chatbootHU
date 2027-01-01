@@ -134,9 +134,9 @@ echo
 # ------------------------------------------------------------------------- 4. DRY
 echo "4) Código repetido"
 D=0
-MQ="$(grep -E '^app/[^:]+\.php:[0-9]+:.*new MqttClient' "$TMP/code" | cut -d: -f1,2)"
+MQ="$(grep -E '^app/[^:]+\.php:[0-9]+:.*new MqttClient' "$TMP/code" | grep -v '^app/Services/MqttPublisher\.php:' | cut -d: -f1,2)"
 if [ -n "$MQ" ]; then
-    while IFS= read -r h; do warn "conexión MQTT armada a mano: $h  (usar el publicador único cuando exista)"; done <<< "$MQ"; D=1
+    while IFS= read -r h; do warn "conexión MQTT armada a mano: $h  (usar App\Services\MqttPublisher)"; done <<< "$MQ"; D=1
 fi
 # Líneas largas que se repiten 3 veces o más dentro de lo agregado
 awk -F: '{ f=$1; l=$2; $1=""; $2=""; t=$0; gsub(/^[ \t:]+|[ \t]+$/, "", t);
