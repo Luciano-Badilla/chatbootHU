@@ -2,41 +2,25 @@
 
 namespace App\Services;
 
-use App\Models\SystemSetting;
 use App\Models\WhatsAppTemplate;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 
 class WhatsAppTemplateSyncService
 {
+    public function __construct(private readonly WhatsAppCloudClient $client) {}
+
     public function sync(): array
     {
-        $token = $this->setting('integrations.whatsapp.token', config('whatsapp.access_token'));
-        $wabaId = $this->setting('integrations.whatsapp.waba_id', config('whatsapp.waba_id'));
-
-        if ($token === '' || $wabaId === '') {
+        if ($this->client->accessToken() === '' || $this->client->wabaId() === '') {
             throw new \RuntimeException('La integracion de WhatsApp no tiene token o WABA ID configurado.');
         }
 
-        $version = trim($this->setting(
-            'integrations.whatsapp.graph_version',
-            config('whatsapp.graph_version')
-        ), '/');
-        $endpoint = "https://graph.facebook.com/{$version}/{$wabaId}/message_templates";
         $templates = [];
         $after = null;
         $page = 0;
 
         do {
-            $response = Http::withToken($token)
-                ->acceptJson()
-                ->timeout(30)
-                ->get($endpoint, array_filter([
-                    'fields' => 'id,name,language,status,category,components',
-                    'limit' => 100,
-                    'after' => $after,
-                ]));
+            $response = $this->client->templatesPage($after);
 
             if (! $response->successful()) {
                 $message = (string) ($response->json('error.message') ?? $response->body());
@@ -191,16 +175,5 @@ class WhatsAppTemplateSyncService
         }
 
         return true;
-    }
-
-    private function setting(string $key, string $fallback): string
-    {
-        if (! Schema::hasTable('system_settings')) {
-            return trim($fallback);
-        }
-
-        $value = SystemSetting::query()->where('key', $key)->value('value');
-
-        return is_string($value) && trim($value) !== '' ? trim($value) : trim($fallback);
     }
 }

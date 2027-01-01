@@ -2,20 +2,16 @@
 
 namespace App\Services;
 
-use App\Models\SystemSetting;
 use App\Models\WhatsAppTemplate;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Schema;
 
 class WhatsAppTemplateMessageService
 {
+    public function __construct(private readonly WhatsAppCloudClient $client) {}
+
     public function send(WhatsAppTemplate $template, string $phone, array $variables): Response
     {
-        $token = $this->setting('integrations.whatsapp.token', config('whatsapp.access_token'));
-        $phoneId = $this->setting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
-
-        if ($token === '' || $phoneId === '') {
+        if ($this->client->accessToken() === '' || $this->client->phoneId() === '') {
             throw new \RuntimeException('La integracion de WhatsApp no tiene token o Phone number ID configurado.');
         }
 
@@ -47,25 +43,6 @@ class WhatsAppTemplateMessageService
             ]];
         }
 
-        $graphVersion = trim($this->setting(
-            'integrations.whatsapp.graph_version',
-            config('whatsapp.graph_version')
-        ), '/');
-
-        return Http::withToken($token)
-            ->acceptJson()
-            ->timeout(30)
-            ->post("https://graph.facebook.com/{$graphVersion}/{$phoneId}/messages", $payload);
-    }
-
-    private function setting(string $key, string $fallback): string
-    {
-        if (! Schema::hasTable('system_settings')) {
-            return $fallback;
-        }
-
-        $value = SystemSetting::query()->where('key', $key)->value('value');
-
-        return is_string($value) && trim($value) !== '' ? trim($value) : $fallback;
+        return $this->client->sendMessage($payload);
     }
 }

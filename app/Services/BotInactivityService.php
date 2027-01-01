@@ -7,7 +7,6 @@ use App\Models\Chat;
 use App\Models\Message;
 use App\Models\SystemSetting;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use PhpMqtt\Client\ConnectionSettings;
@@ -30,6 +29,7 @@ class BotInactivityService
         private readonly AuditService $auditService,
         private readonly ChatAssignmentService $chatAssignmentService,
         private readonly WebchatFlowResolver $webchatFlowResolver,
+        private readonly WhatsAppCloudClient $whatsAppClient,
     ) {}
 
     public function processExpiredChat(Chat $chat, ?BotFlow $flow = null): bool
@@ -640,8 +640,6 @@ class BotInactivityService
             throw new \RuntimeException('Contacto sin whatsapp_id');
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $url = 'https://graph.facebook.com/v22.0/' . $this->whatsappPhoneId() . '/messages';
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
         $data = [
@@ -650,7 +648,7 @@ class BotInactivityService
             'text' => ['body' => $messageBody],
         ];
 
-        $response = Http::withToken($accessToken)->post($url, $data);
+        $response = $this->whatsAppClient->sendMessage($data);
 
         if ($response->failed()) {
             Log::error('API Error (sendWhatsAppText inactivity): ' . $response->body());
@@ -738,16 +736,6 @@ class BotInactivityService
         }
 
         return $fallback;
-    }
-
-    private function whatsappAccessToken(): string
-    {
-        return (string) $this->runtimeSetting('integrations.whatsapp.token', config('whatsapp.access_token'));
-    }
-
-    private function whatsappPhoneId(): string
-    {
-        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
     }
 
     private function formatPhoneNumber(string $whatsappId): string
