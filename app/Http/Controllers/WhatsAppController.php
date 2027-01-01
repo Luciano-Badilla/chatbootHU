@@ -19,6 +19,7 @@ use App\Services\BotInactivityService;
 use App\Services\CampaignImportService;
 use App\Services\CampaignMetricsService;
 use App\Services\ChatAssignmentService;
+use App\Services\WhatsAppCloudClient;
 use App\Services\WhatsAppTemplateMessageService;
 use App\Support\SpecialtyMatcher;
 use App\Support\WhatsAppPhone;
@@ -49,6 +50,7 @@ class WhatsAppController extends Controller
         private readonly EmailHtmlSanitizer $emailHtmlSanitizer,
         private readonly WhatsAppTemplateMessageService $templateMessageService,
         private readonly CampaignImportService $campaignImportService,
+        private readonly WhatsAppCloudClient $whatsAppClient,
     ) {}
 
     public function verify(Request $request)
@@ -440,8 +442,7 @@ class WhatsAppController extends Controller
 
         if ($mediaUrl) {
             try {
-                $accessToken = $this->whatsappAccessToken();
-                $fileResponse = Http::withToken($accessToken)->get($mediaUrl);
+                $fileResponse = $this->whatsAppClient->downloadMedia($mediaUrl);
 
                 if ($fileResponse->successful()) {
                     // extensiÃƒÂ³n a partir del mime_type
@@ -1159,8 +1160,6 @@ class WhatsAppController extends Controller
             ], 422);
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $phoneId = $this->whatsappPhoneId();
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
         if ($messageType === 'audio') {
@@ -1210,17 +1209,11 @@ class WhatsAppController extends Controller
 
         try {
             // 1) Subir media a WhatsApp para obtener media_id
-            $mediaUploadUrl = "https://graph.facebook.com/v22.0/{$phoneId}/media";
-            $uploadResponse = Http::withToken($accessToken)
-                ->attach(
-                    'file',
-                    fopen($file->getRealPath(), 'r'),
-                    $originalName,
-                    ['Content-Type' => $uploadMime]
-                )
-                ->post($mediaUploadUrl, [
-                    'messaging_product' => 'whatsapp',
-                ]);
+            $uploadResponse = $this->whatsAppClient->uploadMedia(
+                fopen($file->getRealPath(), 'r'),
+                $originalName,
+                $uploadMime
+            );
 
             if ($uploadResponse->failed()) {
                 Log::error('API Error (sendMedia upload): '.$uploadResponse->body());
@@ -1263,7 +1256,6 @@ class WhatsAppController extends Controller
             }
 
             // 2) Enviar mensaje con ese media_id
-            $sendUrl = "https://graph.facebook.com/v22.0/{$phoneId}/messages";
             $payload = [
                 'messaging_product' => 'whatsapp',
                 'to' => $phoneNumber,
@@ -1303,7 +1295,7 @@ class WhatsAppController extends Controller
             }
             $publicMediaUrl = '/storage/'.$localPath;
 
-            $sendResponse = Http::withToken($accessToken)->post($sendUrl, $payload);
+            $sendResponse = $this->whatsAppClient->sendMessage($payload);
             if ($sendResponse->failed()) {
                 try {
                     Storage::disk('public')->delete($localPath);
@@ -1532,8 +1524,7 @@ class WhatsAppController extends Controller
             'contacts' => [$contactPayload],
         ];
 
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
-        $response = Http::withToken($this->whatsappAccessToken())->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendContact): '.$response->body(), [
@@ -1695,8 +1686,7 @@ class WhatsAppController extends Controller
             'location' => $location,
         ];
 
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
-        $response = Http::withToken($this->whatsappAccessToken())->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendLocation): '.$response->body(), [
@@ -2210,10 +2200,6 @@ class WhatsAppController extends Controller
             throw new \RuntimeException('Contacto sin whatsapp_id');
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
-        Log::info($url);
-
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
         $data = [
@@ -2222,7 +2208,7 @@ class WhatsAppController extends Controller
             'text' => ['body' => $messageBody],
         ];
 
-        $response = Http::withToken($accessToken)->post($url, $data);
+        $response = $this->whatsAppClient->sendMessage($data);
 
         if ($response->failed()) {
             Log::error('API Error (sendWhatsAppText): '.$response->body());
@@ -3054,16 +3040,13 @@ class WhatsAppController extends Controller
             return;
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $phoneId = $this->whatsappPhoneId();
-        $url = 'https://graph.facebook.com/v22.0/'.$phoneId.'/messages';
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
         $mediaReference = null;
         if ($sourceKind === 'id') {
             $mediaReference = ['id' => $source];
         } else {
-            $uploadedMediaId = $this->uploadLocalBotMediaToWhatsApp($source, $mediaType, $filename, $accessToken, $phoneId);
+            $uploadedMediaId = $this->uploadLocalBotMediaToWhatsApp($source, $mediaType, $filename);
             if ($uploadedMediaId === false) {
                 throw new \RuntimeException("Error subiendo media del nodo {$node->id} a WhatsApp");
             }
@@ -3101,7 +3084,7 @@ class WhatsAppController extends Controller
             }
         }
 
-        $response = Http::withToken($accessToken)->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
         if ($response->failed()) {
             Log::error('API Error (sendBotMediaNode): '.$response->body(), [
                 'chat_id' => $chat->id,
@@ -3276,8 +3259,7 @@ class WhatsAppController extends Controller
             'type' => 'interactive',
             'interactive' => $interactive,
         ];
-        $response = Http::withToken($this->whatsappAccessToken())
-            ->post('https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages', $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             $referral?->delete();
@@ -3389,8 +3371,7 @@ class WhatsAppController extends Controller
             'contacts' => [$contactPayload],
         ];
 
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
-        $response = Http::withToken($this->whatsappAccessToken())->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendBotContactNode): '.$response->body(), [
@@ -3526,8 +3507,7 @@ class WhatsAppController extends Controller
             'location' => $locationPayload,
         ];
 
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
-        $response = Http::withToken($this->whatsappAccessToken())->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendBotLocationNode): '.$response->body(), [
@@ -3596,7 +3576,7 @@ class WhatsAppController extends Controller
         return url('/'.ltrim($source, '/'));
     }
 
-    private function uploadLocalBotMediaToWhatsApp(string $source, string $mediaType, string $filename, string $accessToken, string $phoneId): string|false|null
+    private function uploadLocalBotMediaToWhatsApp(string $source, string $mediaType, string $filename): string|false|null
     {
         $localPath = $this->localPublicStoragePathFromSource($source);
         if (! $localPath) {
@@ -3698,12 +3678,7 @@ class WhatsAppController extends Controller
         }
 
         try {
-            $mediaUploadUrl = "https://graph.facebook.com/v22.0/{$phoneId}/media";
-            $uploadResponse = Http::withToken($accessToken)
-                ->attach('file', $handle, $uploadName, ['Content-Type' => $uploadMime])
-                ->post($mediaUploadUrl, [
-                    'messaging_product' => 'whatsapp',
-                ]);
+            $uploadResponse = $this->whatsAppClient->uploadMedia($handle, $uploadName, $uploadMime);
         } finally {
             fclose($handle);
         }
@@ -4232,8 +4207,7 @@ class WhatsAppController extends Controller
             ],
         ];
 
-        $response = Http::withToken($this->whatsappAccessToken())
-            ->post('https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages', $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendAppointmentCancelChoice): '.$response->body(), [
@@ -4721,8 +4695,7 @@ class WhatsAppController extends Controller
                 ],
             ],
         ];
-        $response = Http::withToken($this->whatsappAccessToken())
-            ->post('https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages', $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
         if ($response->failed()) {
             Log::error('API Error (sendDynamicWhatsAppList): '.$response->body());
 
@@ -5377,8 +5350,6 @@ class WhatsAppController extends Controller
             return;
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
         $waButtons = $this->normalizeWhatsAppReplyButtons($buttons, $chat, $node);
@@ -5424,7 +5395,7 @@ class WhatsAppController extends Controller
             ],
         ];
 
-        $response = Http::withToken($accessToken)->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendWhatsAppButtons): '.$response->body(), [
@@ -5535,8 +5506,6 @@ class WhatsAppController extends Controller
             return;
         }
 
-        $accessToken = $this->whatsappAccessToken();
-        $url = 'https://graph.facebook.com/v22.0/'.$this->whatsappPhoneId().'/messages';
 
         $phoneNumber = $this->formatPhoneNumber($contact->whatsapp_id);
 
@@ -5581,7 +5550,7 @@ class WhatsAppController extends Controller
             ],
         ];
 
-        $response = Http::withToken($accessToken)->post($url, $payload);
+        $response = $this->whatsAppClient->sendMessage($payload);
 
         if ($response->failed()) {
             Log::error('API Error (sendWhatsAppList): '.$response->body());
@@ -6338,16 +6307,6 @@ class WhatsAppController extends Controller
         return $fallback;
     }
 
-    private function whatsappAccessToken(): string
-    {
-        return (string) $this->runtimeSetting('integrations.whatsapp.token', config('whatsapp.access_token'));
-    }
-
-    private function whatsappPhoneId(): string
-    {
-        return (string) $this->runtimeSetting('integrations.whatsapp.phone_number_id', config('whatsapp.phone_id'));
-    }
-
     private function whatsappVerifyToken(): string
     {
         return (string) $this->runtimeSetting('integrations.whatsapp.webhook_verify_token', config('whatsapp.verify_token'));
@@ -6356,8 +6315,7 @@ class WhatsAppController extends Controller
     private function resolveWhatsAppMediaUrl(string $mediaId): ?string
     {
         try {
-            $response = Http::withToken($this->whatsappAccessToken())
-                ->get("https://graph.facebook.com/v22.0/{$mediaId}");
+            $response = $this->whatsAppClient->mediaInfo($mediaId);
 
             if ($response->successful()) {
                 return $response->json('url');

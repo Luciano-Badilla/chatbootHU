@@ -78,10 +78,10 @@ class WhatsAppCloudClient
         return $this->request()->get($this->url($mediaId));
     }
 
-    /** Descarga el archivo desde la URL temporal que devolvió mediaInfo(). */
+    /** Descarga el archivo desde la URL temporal que devolvió mediaInfo(). Sin Accept JSON: es un archivo binario. */
     public function downloadMedia(string $mediaUrl): Response
     {
-        return $this->request()->get($mediaUrl);
+        return $this->request(null, false)->get($mediaUrl);
     }
 
     /** Una página de plantillas de la cuenta de WhatsApp Business. */
@@ -97,9 +97,12 @@ class WhatsAppCloudClient
         );
     }
 
-    private function request(?int $timeout = null): PendingRequest
+    private function request(?int $timeout = null, bool $acceptJson = true): PendingRequest
     {
-        $request = Http::withToken($this->accessToken())->acceptJson();
+        $request = Http::withToken($this->accessToken());
+        if ($acceptJson) {
+            $request = $request->acceptJson();
+        }
 
         return $timeout !== null ? $request->timeout($timeout) : $request;
     }
