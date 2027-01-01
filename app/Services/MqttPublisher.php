@@ -22,22 +22,25 @@ class MqttPublisher
     /**
      * Publica un mensaje.
      *
-     * @param  string|array  $payload  Un texto ya codificado, o un arreglo que se
-     *                                 codifica con json_encode() sin opciones.
+     * @param  string|array|\Closure  $payload  Un texto ya codificado, un arreglo (se codifica
+     *                                          con json_encode() sin opciones) o una función que
+     *                                          lo devuelve: así armar el contenido queda dentro
+     *                                          del mismo resguardo de errores que la publicación.
      * @param  string  $context  Nombre corto para el log si falla (ej. "operator status").
      * @param  array  $logContext  Datos extra para el log si falla (ej. ['chat_id' => 1]).
      */
-    public function publish(string $topic, string|array $payload, string $context, array $logContext = []): bool
+    public function publish(string $topic, string|array|\Closure $payload, string $context, array $logContext = []): bool
     {
-        return $this->publishMany([[$topic, $payload]], $context, $logContext);
+        return $this->publishMany(fn () => [[$topic, $payload instanceof \Closure ? $payload() : $payload]], $context, $logContext);
     }
 
     /**
      * Publica varios mensajes en una sola conexión, en orden.
      *
-     * @param  array<int, array{0: string, 1: string|array}>  $messages  Pares [tópico, contenido].
+     * @param  array<int, array{0: string, 1: string|array}>|\Closure  $messages  Pares [tópico, contenido],
+     *                                                                          o una función que los devuelve.
      */
-    public function publishMany(array $messages, string $context, array $logContext = []): bool
+    public function publishMany(array|\Closure $messages, string $context, array $logContext = []): bool
     {
         $host = (string) config('mqtt.host');
 
@@ -52,7 +55,7 @@ class MqttPublisher
 
         try {
             $encoded = [];
-            foreach ($messages as [$topic, $payload]) {
+            foreach (($messages instanceof \Closure ? $messages() : $messages) as [$topic, $payload]) {
                 $encoded[] = [$topic, is_array($payload) ? json_encode($payload) : $payload];
             }
 

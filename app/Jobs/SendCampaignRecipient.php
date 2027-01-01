@@ -211,7 +211,7 @@ class SendCampaignRecipient implements ShouldQueue
             return;
         }
 
-        app(MqttPublisher::class)->publish('operator/chat/'.$chat->id, json_encode([
+        app(MqttPublisher::class)->publish('operator/chat/'.$chat->id, fn () => json_encode([
                 'chat_id' => (int) $chat->id,
                 'active' => false,
                 'operator_id' => null,

@@ -604,12 +604,12 @@ class OperatorControlController extends Controller
 
     private function publishControlUpdate(array $payload): void
     {
-        $this->mqttPublisher->publish('operator-control/update', $payload, 'operator control');
+        $this->mqttPublisher->publish('operator-control/update', fn () => $payload, 'operator control');
     }
 
     private function publishChatUpdate(Chat $chat): void
     {
-        $this->mqttPublisher->publish("operator/chat/{$chat->id}", [
+        $this->mqttPublisher->publish("operator/chat/{$chat->id}", fn () => [
                 'chat_id' => (int) $chat->id,
                 'active' => $chat->attention_status === Chat::ATTENTION_ASSIGNED && (bool) $chat->operator_id,
                 'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,

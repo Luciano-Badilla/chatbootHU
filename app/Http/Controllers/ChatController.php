@@ -976,7 +976,7 @@ class ChatController extends Controller
 
     private function publishOperatorStatus(int $chatId, array $payload): void
     {
-        $this->mqttPublisher->publish("operator/chat/{$chatId}", $payload, 'operator status');
+        $this->mqttPublisher->publish("operator/chat/{$chatId}", fn () => $payload, 'operator status');
     }
 
     private function adminChatState(Chat $chat): array
@@ -1001,7 +1001,7 @@ class ChatController extends Controller
 
     private function publishBotStatus(int $chatId, bool $enabled): void
     {
-        $this->mqttPublisher->publish("status_bot/chat/{$chatId}", [
+        $this->mqttPublisher->publish("status_bot/chat/{$chatId}", fn () => [
                 'chat_id' => $chatId,
                 'status' => $enabled ? 'enabled' : 'disabled',
             ], 'bot status');

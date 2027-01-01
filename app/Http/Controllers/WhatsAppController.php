@@ -19,6 +19,7 @@ use App\Services\BotInactivityService;
 use App\Services\CampaignImportService;
 use App\Services\CampaignMetricsService;
 use App\Services\ChatAssignmentService;
+use App\Services\MqttPublisher;
 use App\Services\WhatsAppCloudClient;
 use App\Services\WhatsAppTemplateMessageService;
 use App\Support\SpecialtyMatcher;
@@ -32,8 +33,6 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use PhpMqtt\Client\ConnectionSettings;
-use PhpMqtt\Client\MqttClient;
 
 class WhatsAppController extends Controller
 {
@@ -51,6 +50,7 @@ class WhatsAppController extends Controller
         private readonly WhatsAppTemplateMessageService $templateMessageService,
         private readonly CampaignImportService $campaignImportService,
         private readonly WhatsAppCloudClient $whatsAppClient,
+        private readonly MqttPublisher $mqttPublisher,
     ) {}
 
     public function verify(Request $request)
@@ -160,30 +160,12 @@ class WhatsAppController extends Controller
 
     public function publishMessageStatus(Message $message, string $status): void
     {
-        $host = config('mqtt.host');
-        if (! $host) {
-            Log::warning('MQTT host not configured for message status publish.', [
-                'chat_id' => $message->chat_id,
-                'message_id' => $message->id,
-                'status' => $status,
-            ]);
-
-            return;
-        }
-
-        try {
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_msg_status_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-            $mqtt->publish("chat/{$message->chat_id}/status", json_encode([
+        $this->mqttPublisher->publish("chat/{$message->chat_id}/status", fn () => [
                 'chat_id' => (int) $message->chat_id,
                 'message_id' => (int) $message->id,
                 'whatsapp_message_id' => $message->whatsapp_message_id,
                 'status' => $status,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (message status): '.$e->getMessage());
-        }
+            ], 'message status');
     }
 
     /**
@@ -524,12 +506,8 @@ class WhatsAppController extends Controller
         // --------------------------------
         // 9) MQTT (mensaje entrante)
         // --------------------------------
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_recv_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            // Sidebar
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
@@ -540,10 +518,8 @@ class WhatsAppController extends Controller
                 'status' => $chat->status,
                 'attention_status' => $chat->attention_status,
                 'bot_enabled' => (bool) $chat->bot_enabled,
-            ]), 0);
-
-            // ChatMain
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -557,12 +533,8 @@ class WhatsAppController extends Controller
                 'media_name' => $message->media_name,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (receiveMessage): '.$e->getMessage());
-        }
+            ]],
+        ], 'receiveMessage');
 
         // --------------------------------
         // 10) Bot por DB (flows / nodes)
@@ -670,10 +642,7 @@ class WhatsAppController extends Controller
             'assigned_at' => null,
         ]);
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_reprog_archive_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publish("operator/chat/{$chat->id}", fn () => [
                 'chat_id' => (int) $chat->id,
                 'active' => false,
                 'operator_id' => null,
@@ -684,11 +653,7 @@ class WhatsAppController extends Controller
                 'assigned_at' => null,
                 'closed_at' => $chat->closed_at?->toIso8601String(),
                 'closed_by' => 'system',
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (reprogram archive): '.$e->getMessage());
-        }
+            ], 'reprogram archive');
     }
 
     /**
@@ -861,14 +826,12 @@ class WhatsAppController extends Controller
             ['after' => ['tag' => $chat->tag, 'attention_status' => $chat->attention_status, 'operator_id' => $chat->operator_id]],
         );
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_status_reprog_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-            $mqtt->publish("status_bot/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ["status_bot/chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'status' => $chat->bot_enabled ? 'enabled' : 'disabled',
-            ]), 0);
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+            ]],
+            ["operator/chat/{$chat->id}", [
                 'chat_id' => (int) $chat->id,
                 'active' => (bool) $chat->operator_id,
                 'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
@@ -876,11 +839,8 @@ class WhatsAppController extends Controller
                 'attention_status' => $chat->attention_status,
                 'status' => $chat->status,
                 'bot_enabled' => (bool) $chat->bot_enabled,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (webchat reprogram): '.$e->getMessage());
-        }
+            ]],
+        ], 'webchat reprogram');
 
         return $chat->refresh();
     }
@@ -943,14 +903,12 @@ class WhatsAppController extends Controller
             ['after' => ['tag' => $chat->tag, 'attention_status' => $chat->attention_status, 'operator_id' => $chat->operator_id]],
         );
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_status_unanswered_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-            $mqtt->publish("status_bot/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ["status_bot/chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'status' => 'disabled',
-            ]), 0);
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+            ]],
+            ["operator/chat/{$chat->id}", [
                 'chat_id' => (int) $chat->id,
                 'active' => (bool) $chat->operator_id,
                 'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
@@ -959,11 +917,8 @@ class WhatsAppController extends Controller
                 'status' => $chat->status,
                 'bot_enabled' => (bool) $chat->bot_enabled,
                 'tag' => $chat->tag,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sin respuesta): '.$e->getMessage());
-        }
+            ]],
+        ], 'sin respuesta');
     }
 
     /** Datos del turno cancelado que ve el operador (no se envían al paciente). */
@@ -1369,19 +1324,15 @@ class WhatsAppController extends Controller
                 $previewText .= " {$caption}";
             }
 
-            try {
-                $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_media_'.uniqid());
-                $mqtt->connect($this->mqttConnectionSettings());
-
-                $mqtt->publish('sidebar/chat', json_encode([
+            $this->mqttPublisher->publishMany(fn () => [
+                ['sidebar/chat', [
                     'chat_id' => $chat->id,
                     'name' => $contact->name ?? 'Desconocido',
                     'avatar' => $contact->profile_pic,
                     'lastMessage' => $previewText,
                     'timestamp' => $message->created_at->toIso8601String(),
-                ]), 0);
-
-                $mqtt->publish("chat/{$chat->id}", json_encode([
+                ]],
+                ["chat/{$chat->id}", [
                     'chat_id' => $chat->id,
                     'message_id' => $message->id,
                     'sender' => $message->sender,
@@ -1395,12 +1346,8 @@ class WhatsAppController extends Controller
                     'media_name' => $message->media_name,
                     'status' => $message->status,
                     'timestamp' => $message->created_at->toIso8601String(),
-                ]), 0);
-
-                $mqtt->disconnect();
-            } catch (\Throwable $e) {
-                Log::error('MQTT Error (sendMedia): '.$e->getMessage());
-            }
+                ]],
+            ], 'sendMedia');
 
             return response()->json([
                 'ok' => true,
@@ -1584,19 +1531,15 @@ class WhatsAppController extends Controller
             ],
         );
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_contact_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $body,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -1610,12 +1553,8 @@ class WhatsAppController extends Controller
                 'media_name' => null,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendContact): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendContact');
 
         return response()->json(['ok' => true, 'message' => $message]);
     }
@@ -1742,19 +1681,15 @@ class WhatsAppController extends Controller
 
         $previewText = '[Ubicacion] '.($name !== '' ? $name : ($address !== '' ? $address : "{$location['latitude']}, {$location['longitude']}"));
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_location_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $previewText,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -1768,12 +1703,8 @@ class WhatsAppController extends Controller
                 'media_name' => null,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendLocation): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendLocation');
 
         return response()->json(['ok' => true, 'message' => $message]);
     }
@@ -1932,19 +1863,15 @@ class WhatsAppController extends Controller
     {
         $contact = $chat->contact;
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_template_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact?->name ?? 'Desconocido',
                 'avatar' => $contact?->profile_pic,
                 'lastMessage' => $message->body,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -1958,12 +1885,8 @@ class WhatsAppController extends Controller
                 'media_name' => null,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendTemplate): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendTemplate');
     }
 
     /**
@@ -2229,21 +2152,15 @@ class WhatsAppController extends Controller
         ]);
 
         // MQTT
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            // Sidebar
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $messageBody,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            // ChatMain
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -2257,12 +2174,8 @@ class WhatsAppController extends Controller
                 'media_name' => null,
                 'status' => $message->status,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendWhatsAppText): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendWhatsAppText');
 
         return $message;
     }
@@ -2271,12 +2184,6 @@ class WhatsAppController extends Controller
     {
         $contact = $chat->contact;
         try {
-            $host = config('mqtt.host');
-            if (! $host) {
-                return;
-            }
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_webchat_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
             $payload = [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
@@ -2292,7 +2199,9 @@ class WhatsAppController extends Controller
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
             ];
-            $mqtt->publish('sidebar/chat', json_encode([
+            $serializedPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+            $mqttMessages = [
+                ['sidebar/chat', json_encode([
                 'chat_id' => $chat->id,
                 'name' => $contact?->name ?? 'Webchat',
                 'number' => 'Webchat',
@@ -2313,15 +2222,15 @@ class WhatsAppController extends Controller
                 'bot_node_id' => $chat->bot_node_id ? (int) $chat->bot_node_id : null,
                 'bot_step' => $chat->bot_step,
                 'bot_state' => $chat->bot_state ?? [],
-            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE), 0);
-            $serializedPayload = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
-            $mqtt->publish("chat/{$chat->id}", $serializedPayload, 0);
+            ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE)],
+                ["chat/{$chat->id}", $serializedPayload],
+            ];
             if ($chat->webchat_token) {
-                $mqtt->publish("webchat/{$chat->webchat_token}", $serializedPayload, 0);
+                $mqttMessages[] = ["webchat/{$chat->webchat_token}", $serializedPayload];
             }
-            $mqtt->disconnect();
+            $this->mqttPublisher->publishMany($mqttMessages, 'webchat');
         } catch (\Throwable $e) {
-            Log::error('MQTT Error (webchat): '.$e->getMessage());
+            Log::warning('MQTT Error (webchat): '.$e->getMessage());
         }
     }
 
@@ -2329,24 +2238,6 @@ class WhatsAppController extends Controller
      * Las notificaciones MQTT actualizan la interfaz, pero no deben demorar la
      * respuesta del bot si el broker está fuera de servicio.
      */
-    private function mqttConnectionSettings(): ConnectionSettings
-    {
-        return (new ConnectionSettings())
-            ->setConnectTimeout(1)
-            ->setSocketTimeout(1);
-    }
-
-    private function mqttHost(): string
-    {
-        $host = trim((string) config('mqtt.host', ''));
-
-        if ($host === '') {
-            throw new \RuntimeException('MQTT_HOST or VITE_MOSQUITTO_HOST is not configured.');
-        }
-
-        return $host;
-    }
-
     private function persistAndPublishOutgoing(
         Chat $chat,
         string $body,
@@ -2369,19 +2260,15 @@ class WhatsAppController extends Controller
         ]);
 
         // MQTT
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $body,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -2395,12 +2282,8 @@ class WhatsAppController extends Controller
                 'media_name' => null,
                 'status' => $message->status,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (persistAndPublishOutgoing): '.$e->getMessage());
-        }
+            ]],
+        ], 'persistAndPublishOutgoing');
 
         return $message;
     }
@@ -2430,19 +2313,15 @@ class WhatsAppController extends Controller
             'whatsapp_message_id' => $waMessageId,
         ]);
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_media_bot_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $body,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -2456,12 +2335,8 @@ class WhatsAppController extends Controller
                 'media_name' => $message->media_name,
                 'status' => $message->status,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (persistAndPublishOutgoingMedia): '.$e->getMessage());
-        }
+            ]],
+        ], 'persistAndPublishOutgoingMedia');
     }
 
     private function ensureChatUsesDefaultFlow(Chat $chat, bool $forceConfiguredFlow = false): ?BotFlow
@@ -2819,18 +2694,12 @@ class WhatsAppController extends Controller
 
             $chat = $this->chatAssignmentService->assignPending($chat);
 
-            try {
-                $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_status_bot_'.uniqid());
-                // La notificación de estado no debe dejar abierta la respuesta
-                // del Webchat si el broker MQTT está lento o no disponible.
-                $mqtt->connect($this->mqttConnectionSettings());
-
-                $mqtt->publish("status_bot/chat/{$chat->id}", json_encode([
+            $this->mqttPublisher->publishMany(fn () => [
+                ["status_bot/chat/{$chat->id}", [
                     'chat_id' => $chat->id,
                     'status' => $chat->bot_enabled ? 'enabled' : 'disabled',
-                ]), 0);
-
-                $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+                ]],
+                ["operator/chat/{$chat->id}", [
                     'chat_id' => (int) $chat->id,
                     'active' => (bool) $chat->operator_id,
                     'operator_id' => $chat->operator_id ? (int) $chat->operator_id : null,
@@ -2838,12 +2707,8 @@ class WhatsAppController extends Controller
                     'attention_status' => $chat->attention_status,
                     'status' => $chat->status,
                     'bot_enabled' => (bool) $chat->bot_enabled,
-                ]), 0);
-
-                $mqtt->disconnect();
-            } catch (\Throwable $e) {
-                Log::error('MQTT Error (handoff status_bot): '.$e->getMessage());
-            }
+                ]],
+            ], 'handoff status_bot');
 
             return;
         }
@@ -3401,19 +3266,15 @@ class WhatsAppController extends Controller
             'whatsapp_message_id' => $waMessageId,
         ]);
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_contact_bot_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $body,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -3427,11 +3288,8 @@ class WhatsAppController extends Controller
                 'media_name' => $message->media_name,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendBotContactNode): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendBotContactNode');
     }
 
     private function sendBotLocationNode(Chat $chat, BotNode $node): void
@@ -3533,19 +3391,15 @@ class WhatsAppController extends Controller
 
         $previewText = '[Ubicacion] '.($name !== '' ? $name : ($address !== '' ? $address : "{$latitude}, {$longitude}"));
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_send_location_bot_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish('sidebar/chat', json_encode([
+        $this->mqttPublisher->publishMany(fn () => [
+            ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',
                 'avatar' => $contact->profile_pic,
                 'lastMessage' => $previewText,
                 'timestamp' => $message->created_at->toIso8601String(),
-            ]), 0);
-
-            $mqtt->publish("chat/{$chat->id}", json_encode([
+            ]],
+            ["chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'message_id' => $message->id,
                 'sender' => $message->sender,
@@ -3559,12 +3413,8 @@ class WhatsAppController extends Controller
                 'media_name' => $message->media_name,
                 'status' => $message->status,
                 'timestamp' => $message->created_at?->toIso8601String(),
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (sendBotLocationNode): '.$e->getMessage());
-        }
+            ]],
+        ], 'sendBotLocationNode');
     }
 
     private function absoluteMediaLink(string $source): string
@@ -5585,30 +5435,10 @@ class WhatsAppController extends Controller
         $chat->bot_enabled = $data['bot_enabled'];
         $chat->save();
 
-        try {
-            $host = config('mqtt.host');
-            if (! $host) {
-                throw new \RuntimeException('MQTT host not configured.');
-            }
-
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_status_bot_'.uniqid());
-            $settings = (new ConnectionSettings())
-                ->setConnectTimeout(2)
-                ->setSocketTimeout(2);
-            $mqtt->connect($settings);
-
-            $mqtt->publish('status_bot/chat/'.$chat->id, json_encode([
+        $this->mqttPublisher->publish('status_bot/chat/'.$chat->id, fn () => [
                 'chat_id' => $chat->id,
                 'status' => $chat->bot_enabled ? 'enabled' : 'disabled',
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::warning('MQTT Error (update bot status): '.$e->getMessage(), [
-                'chat_id' => $chat->id,
-                'bot_enabled' => (bool) $chat->bot_enabled,
-            ]);
-        }
+            ], 'update bot status', ['chat_id' => $chat->id, 'bot_enabled' => (bool) $chat->bot_enabled]);
 
         $this->auditService->recordChatAction(
             $chat->bot_enabled ? 'bot_enabled' : 'bot_disabled',
@@ -5661,21 +5491,11 @@ class WhatsAppController extends Controller
         // Mantiene las variables ya capturadas y limpia solo el estado operativo del flujo.
         $this->botInactivityService->resetChatToStartFromFlow($chat, $flow, 'admin_reset');
 
-        $mqttHost = config('mqtt.host');
-        if ($mqttHost) {
-            try {
-                $mqtt = new MqttClient((string) $mqttHost, 1883, 'laravel_reset_bot_'.uniqid());
-                $mqtt->connect($this->mqttConnectionSettings());
-                $mqtt->publish('status_bot/chat/'.$chat->id, json_encode([
+        $this->mqttPublisher->publish('status_bot/chat/'.$chat->id, fn () => [
                     'chat_id' => $chat->id,
                     'status' => 'enabled',
                     'reset' => true,
-                ]), 0);
-                $mqtt->disconnect();
-            } catch (\Throwable $e) {
-                Log::warning('MQTT Error (resetBotFlow): '.$e->getMessage(), ['chat_id' => $chat->id]);
-            }
-        }
+                ], 'resetBotFlow', ['chat_id' => $chat->id]);
 
         $this->auditService->recordChatAction(
             'bot_flow_reset',
@@ -5815,13 +5635,7 @@ class WhatsAppController extends Controller
             ['meta' => ['reason' => $reason]],
         );
 
-        try {
-            $mqtt = new MqttClient($this->mqttHost(), 1883, 'laravel_archive_chat_'.uniqid());
-            // Archivar ocurre dentro del envio del ultimo mensaje del bot. MQTT
-            // solo notifica al panel; una caida del broker no debe bloquear la
-            // respuesta HTTP del Webchat ni dejar sus botones cargando.
-            $mqtt->connect($this->mqttConnectionSettings());
-            $mqtt->publish("operator/chat/{$chat->id}", json_encode([
+        $this->mqttPublisher->publish("operator/chat/{$chat->id}", fn () => [
                 'chat_id' => (int) $chat->id,
                 'active' => false,
                 'operator_id' => null,
@@ -5829,11 +5643,7 @@ class WhatsAppController extends Controller
                 'status' => Chat::STATUS_CLOSED,
                 'attention_status' => Chat::ATTENTION_ARCHIVED,
                 'bot_enabled' => true,
-            ]), 0);
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (archive bot chat): '.$e->getMessage());
-        }
+            ], 'archive bot chat');
     }
 
     /**
@@ -6040,27 +5850,13 @@ class WhatsAppController extends Controller
         $chat->bot_state = $state;
         $chat->save();
 
-        try {
-            $host = config('mqtt.host');
-            if (! $host) {
-                return;
-            }
-
-            $mqtt = new MqttClient((string) $host, 1883, 'laravel_vars_batch_'.uniqid());
-            $mqtt->connect($this->mqttConnectionSettings());
-
-            $mqtt->publish("chat/{$chat->id}/vars", json_encode([
+        $this->mqttPublisher->publish("chat/{$chat->id}/vars", fn () => [
                 'chat_id' => $chat->id,
                 'updated_vars' => array_keys($pairs),
                 'vars' => $state['vars'],
                 'vars_by_date' => $state['vars_by_date'],
                 'timestamp' => $isoNow,
-            ]), 0);
-
-            $mqtt->disconnect();
-        } catch (\Throwable $e) {
-            Log::error('MQTT Error (setVars vars): '.$e->getMessage());
-        }
+            ], 'setVars vars');
     }
 
     private function setVar(Chat $chat, string $key, $value): void

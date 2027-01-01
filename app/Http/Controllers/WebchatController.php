@@ -471,7 +471,7 @@ class WebchatController extends Controller
 
     private function publishRestartedChatStatus(Chat $chat): void
     {
-        $this->mqttPublisher->publishMany([
+        $this->mqttPublisher->publishMany(fn () => [
             ["status_bot/chat/{$chat->id}", [
                 'chat_id' => $chat->id,
                 'status' => $chat->bot_enabled ? 'enabled' : 'disabled',

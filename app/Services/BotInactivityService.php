@@ -289,7 +289,7 @@ class BotInactivityService
     {
         $chatId = (int) $chat->id;
 
-        $this->mqttPublisher->publishMany([
+        $this->mqttPublisher->publishMany(fn () => [
             ['operator/chat/'.$chatId, json_encode([
                 'chat_id' => $chatId,
                 'active' => false,
@@ -652,7 +652,7 @@ class BotInactivityService
             'whatsapp_message_id' => $response->json()['messages'][0]['id'] ?? null,
         ]);
 
-        $this->mqttPublisher->publishMany([
+        $this->mqttPublisher->publishMany(fn () => [
             ['sidebar/chat', [
                 'chat_id' => $chat->id,
                 'name' => $contact->name ?? 'Desconocido',

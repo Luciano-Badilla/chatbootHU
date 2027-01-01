@@ -111,6 +111,6 @@ class AuthenticatedSessionController extends Controller
 
     private function publishOperatorControlUpdate(array $payload): void
     {
-        $this->mqttPublisher->publish('operator-control/update', $payload, 'operator session');
+        $this->mqttPublisher->publish('operator-control/update', fn () => $payload, 'operator session');
     }
 }
